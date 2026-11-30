@@ -290,8 +290,7 @@ namespace SourceGit.ViewModels
 
                 if (left == null)
                 {
-                    var added = new Models.Change() { Path = path };
-                    added.Set(Models.ChangeState.Added);
+                    var added = new Models.Change() { Path = path, Index = Models.ChangeState.Added };
                     if (right.IsSubmodule)
                     {
                         added.IsSubmodulePointerChange = true;
@@ -304,8 +303,7 @@ namespace SourceGit.ViewModels
 
                 if (right == null)
                 {
-                    var deleted = new Models.Change() { Path = path };
-                    deleted.Set(Models.ChangeState.Deleted);
+                    var deleted = new Models.Change() { Path = path, Index = Models.ChangeState.Deleted };
                     if (left.IsSubmodule)
                     {
                         deleted.IsSubmodulePointerChange = true;
@@ -318,8 +316,7 @@ namespace SourceGit.ViewModels
 
                 if (left.Type != right.Type || left.Mode != right.Mode)
                 {
-                    var typeChanged = new Models.Change() { Path = path };
-                    typeChanged.Set(Models.ChangeState.TypeChanged);
+                    var typeChanged = new Models.Change() { Path = path, Index = Models.ChangeState.TypeChanged };
                     if (left.IsSubmodule || right.IsSubmodule)
                     {
                         typeChanged.IsSubmodulePointerChange = true;
@@ -334,8 +331,7 @@ namespace SourceGit.ViewModels
                 if (left.SHA == right.SHA)
                     continue;
 
-                var modified = new Models.Change() { Path = path };
-                modified.Set(Models.ChangeState.Modified);
+                var modified = new Models.Change() { Path = path, Index = Models.ChangeState.Modified };
                 if (left.IsSubmodule || right.IsSubmodule)
                 {
                     modified.IsSubmodulePointerChange = true;

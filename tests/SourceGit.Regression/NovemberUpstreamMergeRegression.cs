@@ -13,6 +13,8 @@ internal static partial class Program
         TestRebaseBreakHead();
         TestFailedIndexSelection();
         TestSearchBackNavigation();
+        TestNulSeparatedStatusMerge();
+        TestUnsetUpstreamMenuMerge();
     }
 
     private static void TestAnnotatedMergeHead()
