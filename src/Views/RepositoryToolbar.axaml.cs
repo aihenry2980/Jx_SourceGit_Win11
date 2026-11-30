@@ -41,6 +41,7 @@ namespace SourceGit.Views
         private ContextMenu _activeToolbarGitCommandMenu = null;
         private readonly Dictionary<Control, int> _toolbarButtonFeedbackRefCounts = [];
         private readonly Dictionary<Control, int> _toolbarGroupFeedbackRefCounts = [];
+        private readonly IDisposable[] _customActionColorBindings = new IDisposable[3];
 
         public RepositoryToolbar()
         {
@@ -88,6 +89,11 @@ namespace SourceGit.Views
         protected override void OnUnloaded(RoutedEventArgs e)
         {
             ViewModels.Preferences.Instance.PropertyChanged -= OnToolbarPreferencesChanged;
+            for (var i = 0; i < _customActionColorBindings.Length; i++)
+            {
+                _customActionColorBindings[i]?.Dispose();
+                _customActionColorBindings[i] = null;
+            }
             base.OnUnloaded(e);
         }
 
@@ -521,17 +527,21 @@ namespace SourceGit.Views
 
         private void RefreshCustomActionSlots()
         {
-            if (DataContext is not ViewModels.Repository repo)
-                return;
-
-            var actions = repo.GetCustomActions(Models.CustomActionScope.Repository);
+            var actions = (DataContext as ViewModels.Repository)?.GetCustomActions(Models.CustomActionScope.Repository);
             var slots = new[] { CustomActionSlot0Button, CustomActionSlot1Button, CustomActionSlot2Button };
             for (var i = 0; i < slots.Length; i++)
             {
                 var slot = slots[i];
                 slot.IsVisible = i < ViewModels.Preferences.Instance.ToolbarCustomActionSlots;
-                var action = i < actions.Count ? actions[i].Item1 : null;
+                var action = actions != null && i < actions.Count ? actions[i].Item1 : null;
                 slot.Tag = action;
+                _customActionColorBindings[i]?.Dispose();
+                _customActionColorBindings[i] = null;
+                if (action != null)
+                    _customActionColorBindings[i] = slot.Bind(BackgroundProperty, new Avalonia.Data.Binding(nameof(Models.CustomAction.Color))
+                        { Source = action, Converter = Converters.CommitConverters.UInt32ToBrush });
+                else
+                    slot.ClearValue(BackgroundProperty);
                 slot.Content = CreateToolbarCustomActionContent(action);
                 ToolTip.SetTip(slot, action == null ? "Add a repository custom action" : action.Name);
             }
@@ -554,8 +564,24 @@ namespace SourceGit.Views
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Data = App.Current?.FindResource(isConfigured ? "Icons.Action" : "Icons.Plus") as StreamGeometry,
             };
-            icon.Bind(Avalonia.Controls.Shapes.Path.FillProperty, new Avalonia.Data.Binding(nameof(ViewModels.Preferences.MainAccentBrush))
-                { Source = ViewModels.Preferences.Instance });
+            var label = new TextBlock
+            {
+                Classes = { "toolbar_label" },
+                FontWeight = isConfigured ? FontWeight.SemiBold : FontWeight.Normal,
+                Text = isConfigured ? action.Name : "Add action",
+            };
+            if (isConfigured)
+            {
+                icon.Bind(Avalonia.Controls.Shapes.Path.FillProperty, new Avalonia.Data.Binding(nameof(Models.CustomAction.Color))
+                    { Source = action, Converter = Converters.CommitConverters.UInt32ToContrastBrush });
+                label.Bind(TextBlock.ForegroundProperty, new Avalonia.Data.Binding(nameof(Models.CustomAction.Color))
+                    { Source = action, Converter = Converters.CommitConverters.UInt32ToContrastBrush });
+            }
+            else
+            {
+                icon.Bind(Avalonia.Controls.Shapes.Path.FillProperty, new Avalonia.Data.Binding(nameof(ViewModels.Preferences.MainAccentBrush))
+                    { Source = ViewModels.Preferences.Instance });
+            }
 
             return new StackPanel
             {
@@ -574,12 +600,7 @@ namespace SourceGit.Views
                         Padding = new Thickness(4),
                         Child = icon,
                     },
-                    new TextBlock
-                    {
-                        Classes = { "toolbar_label" },
-                        FontWeight = isConfigured ? FontWeight.SemiBold : FontWeight.Normal,
-                        Text = isConfigured ? action.Name : "Add action",
-                    },
+                    label,
                 },
             };
         }

@@ -1,9 +1,12 @@
 ﻿using System;
+using System.Linq;
 using System.Threading.Tasks;
 
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 
 namespace SourceGit.Views
@@ -68,7 +71,7 @@ namespace SourceGit.Views
                 Icon = control.CreateMenuIcon("Icons.Copy"),
                 Classes = { "copy_branch_name" },
             };
-            var label = new TextBlock { Text = App.Text("BranchCM.CopyName") };
+            var label = new TextBlock { Text = App.Text("BranchCM.CopyName"), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
             label.Bind(TextBlock.ForegroundProperty, new Avalonia.Data.Binding(nameof(MenuItem.Foreground)) { Source = copy });
             var preview = new TextBlock
             {
@@ -79,22 +82,63 @@ namespace SourceGit.Views
                 FontFamily = control.FindResource("Fonts.Monospace") as FontFamily ?? FontFamily.Default,
                 Foreground = control.FindResource("Brush.FG1") as IBrush,
             };
-            copy.Header = new StackPanel
+            var prefix = branch.IsLocal ? "origin/" : branch.Remote + "/";
+            var prefixedName = prefix + name;
+            var copyWithRemote = new Button
             {
-                Orientation = Avalonia.Layout.Orientation.Horizontal,
-                Spacing = 8,
+                Classes = { "flat", "copy_branch_with_remote" },
+                MinWidth = 74,
+                MaxWidth = 180,
+                Height = 24,
+                Padding = new Thickness(4, 2),
+                Content = new StackPanel
+                {
+                    Orientation = Avalonia.Layout.Orientation.Horizontal,
+                    Spacing = 3,
+                    Children =
+                    {
+                        new ContentControl { Content = control.CreateMenuIcon("Icons.Copy"), Width = 12, Height = 12 },
+                        new TextBlock
+                        {
+                            Text = prefix,
+                            FontSize = 12,
+                            MaxWidth = 140,
+                            TextTrimming = TextTrimming.CharacterEllipsis,
+                            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+                        },
+                    },
+                },
+            };
+            AutomationProperties.SetName(copyWithRemote, "Copy branch name with " + prefix + " prefix");
+            ToolTip.SetTip(copyWithRemote, "Copy: " + prefixedName);
+            copyWithRemote.Click += async (_, e) =>
+            {
+                e.Handled = true;
+                await control.CopyTextAsync(prefixedName);
+                copy.GetLogicalAncestors().OfType<ContextMenu>().FirstOrDefault()?.Close();
+            };
+            var previewFrame = new Border
+            {
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+                Padding = new Thickness(6, 1),
+                CornerRadius = new CornerRadius(3),
+                BorderThickness = new Thickness(1),
+                BorderBrush = control.FindResource("Brush.Border2") as IBrush,
+                Background = control.FindResource("Brush.ToolBar") as IBrush,
+                Child = preview,
+            };
+            Grid.SetColumn(previewFrame, 1);
+            Grid.SetColumn(copyWithRemote, 2);
+            copy.Header = new Grid
+            {
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+                ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"),
+                ColumnSpacing = 8,
                 Children =
                 {
                     label,
-                    new Border
-                    {
-                        Padding = new Thickness(6, 1),
-                        CornerRadius = new CornerRadius(3),
-                        BorderThickness = new Thickness(1),
-                        BorderBrush = control.FindResource("Brush.Border2") as IBrush,
-                        Background = control.FindResource("Brush.ToolBar") as IBrush,
-                        Child = preview,
-                    },
+                    previewFrame,
+                    copyWithRemote,
                 },
             };
             ToolTip.SetTip(copy, name);

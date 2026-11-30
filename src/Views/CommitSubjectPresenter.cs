@@ -182,7 +182,7 @@ namespace SourceGit.Views
                     if (inline.X > width)
                         break;
 
-                    var brush = IsRowHovered && HoverForeground != null && inline.Element?.Type != Models.InlineElementType.Code
+                    var brush = IsRowHovered && HoverForeground != null && inline.Element?.Type is not (Models.InlineElementType.Code or Models.InlineElementType.Link)
                         ? HoverForeground : inline.Brush;
                     inline.RenderBrush ??= inline.Brush;
                     if (!ReferenceEquals(inline.RenderBrush, brush))
@@ -381,7 +381,7 @@ namespace SourceGit.Views
             var codeFontFamily = CodeFontFamily;
             var fontSize = FontSize;
             var foreground = Foreground;
-            var linkForeground = UseUniformForeground ? foreground : LinkForeground;
+            var linkForeground = LinkForeground;
             var countPrefixForeground = UseUniformForeground ? foreground : s_countPrefixForeground;
             var inlineCodeForeground = InlineCodeForeground;
             var typeface = new Typeface(fontFamily, FontStyle.Normal, FontWeight);

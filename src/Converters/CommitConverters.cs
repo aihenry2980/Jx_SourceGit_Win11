@@ -90,6 +90,9 @@ namespace SourceGit.Converters
         public static readonly FuncValueConverter<uint, IBrush> UInt32ToBrush =
             new(value => new SolidColorBrush(Color.FromUInt32(value)));
 
+        public static readonly FuncValueConverter<uint, IBrush> UInt32ToContrastBrush =
+            new(GetAccentForeground);
+
         public static readonly FuncValueConverter<uint, IBrush> UInt32ToSubtleBrush =
             new(value =>
             {
@@ -107,7 +110,7 @@ namespace SourceGit.Converters
             });
 
         public static readonly FuncValueConverter<Models.Commit, IBrush> SubjectLinkToBrush =
-            new(_ => Application.Current?.FindResource("Brush.FG1") as IBrush ?? Brushes.Black);
+            new(commit => commit is { IsCurrentHead: true } ? s_headLinkForegroundBrush : FindBrush("Brush.History.LinkForeground", Brushes.RoyalBlue));
 
         public static readonly FuncValueConverter<Models.Commit, IBrush> HeadAwareForeground =
             new(commit => commit is { IsCurrentHead: true } ? GetHeadForeground(ViewModels.Preferences.Instance.MainAccentColor) : Application.Current?.FindResource("Brush.FG1") as IBrush);
@@ -134,5 +137,6 @@ namespace SourceGit.Converters
         private static readonly IBrush s_currentBranchSHAForegroundBrush = new SolidColorBrush(Color.Parse("#FF22272E"));
         private static readonly IBrush s_offBranchSHAForegroundBrush = new SolidColorBrush(Color.Parse("#FFA4ABB3"));
         private static readonly IBrush s_headSubjectForegroundBrush = new SolidColorBrush(Color.Parse("#FF5C5C5C"));
+        private static readonly IBrush s_headLinkForegroundBrush = new SolidColorBrush(Color.Parse("#FF1B5BAB"));
     }
 }

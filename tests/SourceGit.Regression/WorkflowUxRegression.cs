@@ -288,14 +288,26 @@ internal static partial class Program
             var autoClose = (Task)Invoke(repo, "HideRecursiveFetchProgressLaterAsync", task);
             PumpFor(30);
             var countdown = panel.FindControl<TextBlock>("FetchProgressCountdown");
-            Check(repo.RecursiveFetchCloseSeconds == 5 && countdown.IsEffectivelyVisible && countdown.Text == "Closing in 5s",
-                "Finished progress immediately shows a visible five-second auto-close countdown");
+            Check(repo.RecursiveFetchCloseSeconds == 3 && countdown.IsEffectivelyVisible && countdown.Text == "Closing in 3s",
+                "Finished progress immediately shows a visible three-second auto-close countdown");
+            Check(countdown.FontSize == 20 && countdown.FontWeight == FontWeight.Bold && surface.Classes.Contains("fetch_completion"),
+                "Countdown starts a completion pulse immediately and uses large bold text");
+            var pulse = panel.FindControl<Border>("CompletionPulse");
+            var beforePulse = pulse.Opacity;
             CaptureUxFrame(window, "fetch-float-countdown-dark");
+            PumpFor(260);
+            CaptureUxFrame(window, "fetch-float-countdown-dark-pulse");
+            var afterPulse = pulse.Opacity;
+            Check(beforePulse != afterPulse && surface.Opacity == 1 && countdown.Opacity == 1,
+                "The completed float visibly pulses its background without fading any text");
+            Check(((ISolidColorBrush)pulse.Background).Color == Color.Parse("#1D66AB") && ((ISolidColorBrush)surface.Background).Color == Color.Parse("#D92B2B2B"),
+                "Dark-mode completion keeps its dark translucent surface and a theme-aware blue tint");
             Application.Current.RequestedThemeVariant = ThemeVariant.Light;
             PumpFor(30);
+            Check(((ISolidColorBrush)pulse.Background).Color == Color.Parse("#3887DF"), "Completion tint follows theme changes without washing out the text");
             CaptureUxFrame(window, "fetch-float-countdown-light");
             PumpFor(1100);
-            Check(repo.RecursiveFetchCloseSeconds is > 0 and < 5 && countdown.Text == $"Closing in {repo.RecursiveFetchCloseSeconds}s",
+            Check(repo.RecursiveFetchCloseSeconds is > 0 and < 3 && countdown.Text == $"Closing in {repo.RecursiveFetchCloseSeconds}s",
                 "Countdown text updates each second without resizing the floating panel");
             var nextLog = repo.CreateLog("Next fetch");
             var nextTask = (RepositoryBackgroundTask)Invoke(repo, "TrackBackgroundTask", nextLog);
@@ -305,6 +317,8 @@ internal static partial class Program
             PumpFor(30);
             Check(repo.RecursiveFetchCloseSeconds == 0 && !countdown.IsEffectivelyVisible && popup.IsOpen && nextTask.IsRunning,
                 "Starting a new fetch clears the countdown and prevents the previous timer from closing it");
+            Check(!surface.Classes.Contains("fetch_completion") && pulse.Opacity == 0 && ((ISolidColorBrush)surface.Background).Color.A == 0xD9,
+                "Starting a new fetch stops the completion animation and restores the normal translucent background");
         }
         finally
         {
@@ -357,12 +371,13 @@ internal static partial class Program
                 "Recursive fetch counts top repository plus both submodules, retaining failed targets");
             Check(progress.Detail.Contains("2 succeeded") && progress.Detail.Contains("1 failed"), "Task summary distinguishes partial success");
             Check(progress.Log.Content.Split("=== Refresh history once ===").Length == 2, "Recursive fetch refreshes history once");
-            Check(repo.RecursiveFetchCloseSeconds == 5, "Real fetch completion starts the auto-close countdown");
-            PumpFor(5200);
-            Check(repo.BackgroundTasks.Contains(progress), "Failure stays visible beyond success auto-dismiss timeout");
-            Check(!repo.IsRecursiveFetchProgressVisible, "Completed floating progress closes after five seconds while failures remain in the task strip");
-            Check(closeSeconds.SequenceEqual(new[] { 5, 4, 3, 2, 1, 0 }) && repo.RecursiveFetchCloseSeconds == 0,
+            Check(repo.RecursiveFetchCloseSeconds == 3, "Real fetch completion starts the three-second auto-close countdown");
+            PumpFor(3200);
+            Check(!repo.IsRecursiveFetchProgressVisible, "Completed floating progress closes after three seconds while failures remain in the task strip");
+            Check(closeSeconds.SequenceEqual(new[] { 3, 2, 1, 0 }) && repo.RecursiveFetchCloseSeconds == 0,
                 "Auto-close counts down every second and clears itself on dismissal");
+            PumpFor(2000);
+            Check(repo.BackgroundTasks.Contains(progress), "Failure stays visible beyond success auto-dismiss timeout");
 
             Git(seed, "commit", "--allow-empty", "-m", "new remote commit");
             Git(bad, "remote", "set-url", "origin", seed);

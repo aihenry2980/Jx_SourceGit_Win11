@@ -152,7 +152,10 @@ internal static partial class Program
                         "Changing SHA accent keeps ordinary commits unfilled in " + theme);
                     var buttons = toolbar.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("toolbar_button") && b.IsEffectivelyVisible).ToArray();
                     Check(buttons.All(b => b.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>()
-                        .All(p => ColorOf(p.Fill) == Color.FromUInt32(accent))), "Every toolbar icon, including custom actions, follows main accent: " + theme + "/" + accent);
+                        .All(p => b.Tag is CustomAction custom
+                            ? WorkspaceContrast(ColorOf(p.Fill), Color.FromUInt32(custom.Color)) >= 4.5
+                            : ColorOf(p.Fill) == Color.FromUInt32(accent))),
+                        "Ordinary toolbar icons follow main accent; configured action icons contrast with their own colors: " + theme + "/" + accent);
                     var fetchLabel = toolbar.FindControl<Button>("FetchButton").GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("toolbar_label"));
                     var pullLabel = toolbar.FindControl<Button>("PullButton").GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("toolbar_label"));
                     var updateLabel = toolbar.FindControl<Button>("UpdateSubmodulesRecursivelyButton").GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("toolbar_label"));

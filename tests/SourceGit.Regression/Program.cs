@@ -700,7 +700,7 @@ internal static partial class Program
         var linkTypeface = (Typeface)link.GetType().GetProperty("Typeface").GetValue(link);
         Check(linkTypeface.Weight == FontWeight.Bold, "Issue links render bold");
         var linkBrush = (ISolidColorBrush)link.GetType().GetProperty("Brush").GetValue(link);
-        Check(linkBrush.Color.R == linkBrush.Color.G && linkBrush.Color.G == linkBrush.Color.B && linkBrush.Color.B < 0x80, "Issue links use dark neutral text in light theme");
+        Check(linkBrush.Color.B > linkBrush.Color.R && linkBrush.Color.B > linkBrush.Color.G, "Clickable issue links use blue text in light theme");
         frame.Save(Path.Combine(_root, "graph-preview.png"));
         window.Close();
     }

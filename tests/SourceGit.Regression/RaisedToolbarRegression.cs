@@ -20,7 +20,8 @@ internal static partial class Program
         for (var i = 0; i < 3; i++)
             Git(path, "commit", "--allow-empty", "-m", "Toolbar presentation " + i);
         var repo = Open(path);
-        repo.Settings.CustomActions.Add(new CustomAction { Name = "Build", Executable = "cmd.exe" });
+        var action = new CustomAction { Name = "Build", Executable = "cmd.exe" };
+        repo.Settings.CustomActions.Add(action);
         var prefs = Prefs.Instance;
         var oldSlots = prefs.ToolbarCustomActionSlots;
         var oldTheme = Application.Current.RequestedThemeVariant;
@@ -66,8 +67,9 @@ internal static partial class Program
                     PumpFor(80);
                     var buttons = toolbar.GetVisualDescendants().OfType<Button>()
                         .Where(b => b.IsEffectivelyVisible && (b.Classes.Contains("toolbar_button") || b.Name is "PullSubmoduleOptionsButton" or "FocusCurrentBranchButton")).ToArray();
-                    Check(buttons.Length >= 18 && buttons.All(b => Shell(b).Background is ILinearGradientBrush && Shell(b).BoxShadow.Count > 0),
-                        $"Every toolbar action, custom action and scope control has a raised surface: {theme}, {width}");
+                    Check(buttons.Length >= 18 && buttons.All(b => Shell(b).BoxShadow.Count > 0 &&
+                        (b.Tag is CustomAction custom ? Shell(b).Background is ISolidColorBrush brush && brush.Color == Color.FromUInt32(custom.Color) : Shell(b).Background is ILinearGradientBrush)),
+                        $"Toolbar controls keep raised surfaces and configured actions retain their chosen colors: {theme}, {width}");
                     Check(buttons.All(b => b.TranslatePoint(default, root).Value is var p && p.X >= -1 &&
                         p.X + b.Bounds.Width <= root.Bounds.Width + 1 && p.Y + b.Bounds.Height <= history.Bounds.Y + 1),
                         "Raised surfaces preserve existing targets and responsive toolbar placement");
@@ -77,6 +79,28 @@ internal static partial class Program
                     CaptureUxFrame(window, $"raised-toolbar-{theme}-{width}");
                 }
                 window.Width = 1920;
+                var customButton = toolbar.FindControl<Button>("CustomActionSlot0Button");
+                foreach (var color in new uint[] { 0xFF0F766E, 0xFF12304A, 0xFFF5D966, 0xFFFCFCFC, 0xFF121212 })
+                {
+                    action.Color = color;
+                    window.MouseMove(new Point(4, 300));
+                    PumpFor(40);
+                    var label = customButton.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("toolbar_label"));
+                    var icon = customButton.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single();
+                    var background = ((ISolidColorBrush)Shell(customButton).Background).Color;
+                    Check(background == Color.FromUInt32(color) && Pixel(Shell(customButton), 12) == background,
+                        "Custom action color immediately fills the actual button surface without rebuilding the toolbar: " + theme);
+                    Check(label.Foreground is ISolidColorBrush foreground && WorkspaceContrast(foreground.Color, background) >= 4.5 && Equals(icon.Fill, label.Foreground),
+                        "Custom action text and icon choose readable black or white independently of main accent: " + theme);
+                    window.MouseMove(customButton.TranslatePoint(new Point(20, 16), window).Value);
+                    PumpFor(40);
+                    Check(((ISolidColorBrush)Shell(customButton).Background).Color == background && customButton.Tag == action,
+                        "Hover preserves the configured action color and execution target: " + theme);
+                }
+                action.Color = 0xFF9343A8;
+                PumpFor(40);
+                CaptureUxFrame(window, "custom-action-color-" + theme);
+                window.MouseMove(new Point(4, 300));
                 var fetch = toolbar.FindControl<Button>("FetchButton");
                 PumpFor(60);
                 var shell = Shell(fetch);
@@ -131,6 +155,18 @@ internal static partial class Program
                     "Disabled buttons are visibly muted without changing their target dimensions");
                 maintenance.Children.Remove(probe);
             }
+
+            repo.Settings.CustomActions.Remove(action);
+            Invoke(toolbar, "RefreshCustomActionSlots");
+            PumpFor(40);
+            var emptySlot = toolbar.FindControl<Button>("CustomActionSlot0Button");
+            var neutralBackground = Shell(emptySlot).Background;
+            action.Color = 0xFFFF0000;
+            PumpFor(40);
+            Check(emptySlot.Tag == null && neutralBackground is ILinearGradientBrush && ReferenceEquals(Shell(emptySlot).Background, neutralBackground),
+                "Removing an action restores the neutral Add action surface and disconnects the old color binding");
+            Check(emptySlot.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().All(p => p.Fill is ISolidColorBrush brush && brush.Color == Color.FromUInt32(prefs.MainAccentColor)),
+                "Unused Add action icons continue following the main accent");
         }
         finally { window.Close(); repo.Close(); prefs.ToolbarCustomActionSlots = oldSlots; Application.Current.RequestedThemeVariant = oldTheme; }
     }

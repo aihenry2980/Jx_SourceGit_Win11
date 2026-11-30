@@ -2,6 +2,8 @@ using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
+using Avalonia.Input;
+using Avalonia.Headless;
 using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
@@ -18,7 +20,7 @@ internal static partial class Program
         const string name = "benbrandt/keep-agent-versions-in-use";
         Git(path, "branch", name);
         Git(path, "branch", "origin/keep-this-local-prefix");
-        foreach (var remote in new[] { "origin", "company" })
+        foreach (var remote in new[] { "origin", "company", "upstream", "company-mirror-for-work" })
         {
             Git(path, "remote", "add", remote, path);
             Git(path, "update-ref", "refs/remotes/" + remote + "/" + name, "HEAD");
@@ -64,6 +66,27 @@ internal static partial class Program
                 PumpFor(30);
                 Check(Wait(window.Clipboard.TryGetTextAsync()) == branch.Name,
                     "Graph copy keeps nested paths and removes only the actual remote prefix for " + branch.FriendlyName);
+                var prefix = branch.IsLocal ? "origin/" : branch.Remote + "/";
+                var withRemote = ((Control)copy.Header).GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("copy_branch_with_remote"));
+                Check(Equals(ToolTip.GetTip(withRemote), "Copy: " + prefix + branch.Name) &&
+                    ((StackPanel)withRemote.Content).Children.OfType<TextBlock>().Single().Text == prefix,
+                    "Remote-prefixed copy label and tooltip reflect the actual remote: " + branch.FriendlyName);
+                menu.Open(histories);
+                PumpFor(50);
+                var topLevel = TopLevel.GetTopLevel(withRemote);
+                var center = withRemote.TranslatePoint(new Point(withRemote.Bounds.Width / 2, withRemote.Bounds.Height / 2), topLevel).Value;
+                topLevel.MouseMove(center);
+                PumpFor(30);
+                Check(copy.IsSelected && withRemote.Background is Avalonia.Media.ISolidColorBrush { Color: var copyBackground } &&
+                    copyBackground == Avalonia.Media.Color.Parse("#FFF7FAFC"),
+                    "Remote copy reverses to a light button on the selected dark menu row");
+                CheckRemoteCopyContrast(withRemote, "selected menu row");
+                topLevel.MouseDown(center, MouseButton.Left);
+                topLevel.MouseUp(center, MouseButton.Left);
+                PumpFor(100);
+                Check(Wait(window.Clipboard.TryGetTextAsync()) == prefix + branch.Name,
+                    "Clicking the small copy button adds the actual remote prefix without the parent menu overwriting it: " + branch.FriendlyName);
+                Check(!menu.IsOpen, "Remote-prefixed copy closes the context menu like ordinary copy");
 
                 if (branch.IsCurrent)
                 {
@@ -94,10 +117,14 @@ internal static partial class Program
                 PumpFor(30);
                 Check(Wait(window.Clipboard.TryGetTextAsync()) == branch.Name,
                     "Sidebar uses the same unprefixed copy value as the graph");
+                var sidebarRemoteCopy = ((Control)sidebarCopy.Header).GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("copy_branch_with_remote"));
+                Check(Equals(ToolTip.GetTip(sidebarRemoteCopy), "Copy: " + prefix + branch.Name) &&
+                    ((StackPanel)sidebarRemoteCopy.Content).Children.OfType<TextBlock>().Single().Text == prefix,
+                    "Sidebar branch copy exposes the same actual remote prefix");
                 if (branch.IsCurrent)
                     Check(!FindDeleteItems(sidebar).Single().IsEnabled, "Sidebar retains current-branch deletion protection");
 
-                if (branch.Name == name && (branch.IsLocal || branch.Remote == "origin"))
+                if (branch.Name == name)
                 {
                     var panel = new StackPanel { Margin = new Thickness(16) };
                     Grid.SetRow(panel, 2);
@@ -123,7 +150,10 @@ internal static partial class Program
                             "Deletion scope stays readable and fits in its badge in " + theme);
                         Check(preview.Bounds.Width <= 360 && preview.TextLayout.Width <= preview.Bounds.Width + 1,
                             "Long copy previews stay inside their chip in " + theme);
-                        CaptureUxFrame(window, (branch.IsLocal ? "branch-menu-local-" : "branch-menu-promoted-") + theme);
+                        Check(preview.FindAncestorOfType<Border>().Bounds.Width <= preview.Bounds.Width + 15,
+                            "Copy previews fit their text rather than stretching across the menu row");
+                        CheckRemoteCopyContrast(withRemote, theme.ToString());
+                        CaptureUxFrame(window, "branch-menu-" + (branch.IsLocal ? "local" : branch.Remote) + "-" + theme);
                     }
                     hosts.Children.Remove(panel);
                     Application.Current.RequestedThemeVariant = ThemeVariant.Light;
@@ -151,5 +181,18 @@ internal static partial class Program
             "Delete badge uses the actual local/remote target, not the branch-name prefix: " + branch.FriendlyName);
         Check(header.Children.IndexOf(scope) == 1 && Equals(ToolTip.GetTip(scope), branch.FullName),
             "Delete scope precedes the branch name and exposes the full target in its tooltip");
+    }
+
+    private static void CheckRemoteCopyContrast(Button button, string state)
+    {
+        var text = button.GetVisualDescendants().OfType<TextBlock>().Single();
+        var icon = button.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single();
+        var border = button.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_Border");
+        Check(border.Background is Avalonia.Media.ISolidColorBrush background &&
+            text.Foreground is Avalonia.Media.ISolidColorBrush foreground &&
+            WorkspaceContrast(foreground.Color, background.Color) >= 4.5 && Equals(icon.Fill, text.Foreground),
+            "Remote copy text and icon remain high contrast, including pointer hover: " + state);
+        Check(text.TextLayout.Width <= text.Bounds.Width + 1 && border.BorderThickness.Left == 1,
+            "Remote copy label fits inside its outlined button: " + state);
     }
 }

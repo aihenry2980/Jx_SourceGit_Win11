@@ -38,9 +38,9 @@ namespace SourceGit.ViewModels
 
         private async Task HideRecursiveFetchProgressLaterAsync(RepositoryBackgroundTask task)
         {
-            for (var seconds = 5; seconds >= 0; seconds--)
+            for (var seconds = 3; seconds >= 0; seconds--)
             {
-                if (seconds < 5)
+                if (seconds < 3)
                     await Task.Delay(TimeSpan.FromSeconds(1));
 
                 var active = await Dispatcher.UIThread.InvokeAsync(() =>

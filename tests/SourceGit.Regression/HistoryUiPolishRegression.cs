@@ -20,6 +20,7 @@ internal static partial class Program
         TestSubmoduleExtensionTags();
         TestCommitTimeRecency();
         TestHistorySelectionAndHover();
+        TestClickableHistoryTickets();
         TestCheckoutWithoutSubmodules();
     }
 
@@ -292,6 +293,76 @@ internal static partial class Program
             prefs.HistoriesZoom = previousZoom;
             prefs.ShowAuthorTimeInGraph = previousAuthorTime;
             prefs.DisplayTimeAsPeriodInHistories = previousRelativeTime;
+            Application.Current.RequestedThemeVariant = previousTheme;
+        }
+    }
+
+    private static void TestClickableHistoryTickets()
+    {
+        var path = NewRepository("clickable history tickets");
+        for (var i = 0; i < 4; i++)
+            Git(path, "commit", "--allow-empty", "-m", $"ABC-123 update ABC-456 item {i}");
+        var repo = Open(path);
+        var previousTheme = Application.Current.RequestedThemeVariant;
+        var previousZoom = Prefs.Instance.HistoriesZoom;
+        var previousAccent = Prefs.Instance.MainAccentColor;
+        var view = new Histories
+        {
+            DataContext = repo.Histories,
+            IssueTrackers = [new IssueTracker { RegexString = @"\b(ABC-123)\b", URLTemplate = "https://example.invalid/browse/$1" }],
+        };
+        var window = new Window { Content = view, Width = 1400, Height = 760 };
+        var field = typeof(CommitSubjectPresenter).GetField("_inlines", BindingFlags.NonPublic | BindingFlags.Instance);
+        static T Property<T>(object item, string name) => (T)item.GetType().GetProperty(name).GetValue(item);
+        object[] Inlines(CommitSubjectPresenter presenter) => ((IEnumerable)field.GetValue(presenter)).Cast<object>().ToArray();
+        try
+        {
+            Prefs.Instance.HistoriesZoom = 1;
+            Prefs.Instance.MainAccentColor = 0xFF000000;
+            window.Show();
+            WaitUntil(() => repo.Histories.Commits.Count == 4 && !repo.Histories.IsLoading && !repo.Histories.IsBackfilling, "Ticket history did not settle");
+            repo.Histories.SelectedCommits = [repo.Histories.Commits[1]];
+            foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+            {
+                Application.Current.RequestedThemeVariant = theme;
+                window.MouseMove(new Point(2, 2));
+                PumpFor(60);
+                CaptureUxFrame(window, "clickable-tickets-idle-" + theme);
+                for (var i = 0; i < 3; i++)
+                {
+                    var row = view.GetVisualDescendants().OfType<DataGridRow>().Single(r => ReferenceEquals(r.DataContext, repo.Histories.Commits[i]));
+                    var message = row.GetVisualDescendants().OfType<CommitSubjectPresenter>().Single(p => p.Classes.Contains("history_subject"));
+                    var link = Inlines(message).Single(part => Property<InlineElement>(part, "Element")?.Type == InlineElementType.Link);
+                    var blue = ((ISolidColorBrush)Property<IBrush>(link, "RenderBrush")).Color;
+                    var background = ((ISolidColorBrush)(row.Background ?? view.FindResource("Brush.Contents"))).Color;
+                    if (background.A == 0)
+                        background = ((ISolidColorBrush)view.FindResource("Brush.Contents")).Color;
+                    Check(blue.B > blue.G && blue.G > blue.R && WorkspaceContrast(blue, background) >= 4.5,
+                        $"Clickable Jira tickets stay blue and readable in HEAD, selected and ordinary rows: {theme}, row={i}");
+                    var plain = Inlines(message).Single(part => Property<string>(part, "RawText").Contains("ABC-456"));
+                    Check(Property<InlineElement>(plain, "Element") == null && !Equals(Property<IBrush>(plain, "RenderBrush"), Property<IBrush>(link, "RenderBrush")),
+                        "Ticket-shaped plain text without a matching tracker does not acquire link styling or click behavior");
+                    var text = Property<FormattedText>(link, "Text");
+                    var position = message.TranslatePoint(new Point(Property<double>(link, "X") + text.Width / 2, message.Bounds.Height / 2), window).Value;
+                    var oldSize = message.Bounds.Size;
+                    window.MouseMove(position);
+                    PumpFor(40);
+                    Check(((ISolidColorBrush)Property<IBrush>(link, "RenderBrush")).Color == blue && ReferenceEquals(Property<FormattedText>(link, "Text"), text) && message.Bounds.Size == oldSize,
+                        "Hover preserves link blue, formatted text and layout instead of turning a clickable ticket into ordinary black text");
+                    Check(Equals(ToolTip.GetTip(message), "https://example.invalid/browse/ABC-123") && message.Cursor?.ToString() == "Hand",
+                        "Blue tickets retain their configured URL and hand cursor");
+                    window.MouseMove(new Point(2, 2));
+                    PumpFor(20);
+                }
+                CaptureUxFrame(window, "clickable-tickets-final-" + theme);
+            }
+        }
+        finally
+        {
+            window.Close();
+            repo.Close();
+            Prefs.Instance.HistoriesZoom = previousZoom;
+            Prefs.Instance.MainAccentColor = previousAccent;
             Application.Current.RequestedThemeVariant = previousTheme;
         }
     }
