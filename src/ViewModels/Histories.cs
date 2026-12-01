@@ -186,6 +186,8 @@ namespace SourceGit.ViewModels
             set => SetProperty(ref _currentBranch, value);
         }
 
+        public bool IsDetachedHead => _repo?.CurrentBranch is { IsDetachedHead: true };
+
         public bool HasSingleRemote
         {
             get => _hasSingleRemote;
@@ -316,6 +318,7 @@ namespace SourceGit.ViewModels
         public void NotifyCurrentBranchChanged()
         {
             OnPropertyChanged(nameof(CurrentBranch));
+            OnPropertyChanged(nameof(IsDetachedHead));
         }
 
         public async Task<Models.BisectState> UpdateBisectInfoAsync()

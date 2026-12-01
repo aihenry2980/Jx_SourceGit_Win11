@@ -1605,7 +1605,9 @@ namespace SourceGit.Views
                 repo.SetRebaseBaseBranch(branch);
                 e.Handled = true;
             };
-            return item;
+            var more = new MenuItem { Header = "More branch actions" };
+            more.Items.Add(item);
+            return more;
         }
 
         private void TryToAddCustomActionsToBranchContextMenu(ViewModels.Repository repo, ContextMenu menu, Models.Branch branch)

@@ -33,6 +33,7 @@ namespace SourceGit.Views
 
             if (change.Property == FullMessageProperty)
             {
+                _issueLinkMenu?.Close();
                 Inlines!.Clear();
                 _inlineCommits.Clear();
                 _lastHover = null;
@@ -119,7 +120,10 @@ namespace SourceGit.Views
         {
             var point = e.GetCurrentPoint(this);
 
-            if (_lastHover != null)
+            var modifier = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
+            var isPlainLinkClick = _lastHover is { Type: Models.InlineElementType.Link } &&
+                point.Properties.IsLeftButtonPressed && !e.KeyModifiers.HasFlag(modifier);
+            if (_lastHover != null && !isPlainLinkClick)
             {
                 var link = _lastHover.Link;
                 var type = _lastHover.Type;
@@ -170,7 +174,7 @@ namespace SourceGit.Views
                     else if (point.Properties.IsRightButtonPressed)
                     {
                         var open = new MenuItem();
-                        open.Header = App.Text("IssueLinkCM.OpenInBrowser");
+                        open.Header = "Go to URL";
                         open.Icon = this.CreateMenuIcon("Icons.OpenWith");
                         open.Click += (_, ev) =>
                         {
@@ -190,6 +194,8 @@ namespace SourceGit.Views
                         var menu = new ContextMenu();
                         menu.Items.Add(open);
                         menu.Items.Add(copy);
+                        _issueLinkMenu?.Close();
+                        _issueLinkMenu = menu;
                         menu.Open(this);
                     }
                 }
@@ -250,6 +256,12 @@ namespace SourceGit.Views
             ClearHoveredIssueLink();
         }
 
+        protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            _issueLinkMenu?.Close();
+            base.OnDetachedFromVisualTree(e);
+        }
+
         private void ProcessHoverCommitLink(Models.InlineElement link)
         {
             var sha = link.Link;
@@ -285,7 +297,12 @@ namespace SourceGit.Views
 
         private void SetHoveredIssueLink(Models.InlineElement link)
         {
-            if (link == _lastHover || link.Type is Models.InlineElementType.Code or Models.InlineElementType.Keyword)
+            if (link.Type is Models.InlineElementType.Code or Models.InlineElementType.Keyword)
+            {
+                ClearHoveredIssueLink();
+                return;
+            }
+            if (link == _lastHover)
                 return;
 
             SetCurrentValue(CursorProperty, Cursor.Parse("Hand"));
@@ -309,6 +326,7 @@ namespace SourceGit.Views
 
         private Models.CommitFullMessage _fullMessage = null;
         private Models.InlineElement _lastHover = null;
+        private ContextMenu _issueLinkMenu;
         private Dictionary<string, Models.Commit> _inlineCommits = new();
     }
 }

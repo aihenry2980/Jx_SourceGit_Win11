@@ -1047,6 +1047,10 @@
     <Setter Property="Foreground" Value="#FFF7FAFC"/>
   </Style>
 
+  <Style Selector="TextBlock.menu_action_text">
+    <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ContentPresenter}}"/>
+  </Style>
+
   <Style Selector="MenuItem.delete_branch Path">
     <Setter Property="Fill" Value="#C62828"/>
   </Style>

@@ -14,6 +14,11 @@ namespace SourceGit.Views
 {
     public partial class CommitSubjectPresenter : Control
     {
+        public CommitSubjectPresenter()
+        {
+            ContextRequested += OnIssueLinkContextRequested;
+        }
+
         public static readonly StyledProperty<FontFamily> FontFamilyProperty =
             AvaloniaProperty.Register<CommitSubjectPresenter, FontFamily>(nameof(FontFamily));
 
@@ -285,11 +290,51 @@ namespace SourceGit.Views
             base.OnPointerPressed(e);
 
             var point = e.GetCurrentPoint(this);
-            if (_lastHover != null && point.Properties.IsLeftButtonPressed)
+            var link = FindIssueLinkAt(e.GetPosition(this));
+            var modifier = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
+            if (link != null && point.Properties.IsLeftButtonPressed && e.KeyModifiers.HasFlag(modifier))
             {
-                await LinkNavigator.OpenAsync(this, _lastHover.Link, e.KeyModifiers);
                 e.Handled = true;
+                await LinkNavigator.OpenAsync(this, link.Link, modifier);
             }
+        }
+
+        private void OnIssueLinkContextRequested(object sender, ContextRequestedEventArgs e)
+        {
+            var link = e.TryGetPosition(this, out var point) ? FindIssueLinkAt(point) : _lastHover;
+            if (link == null)
+                return;
+
+            _issueLinkMenu?.Close();
+            var open = new MenuItem { Header = "Go to URL", Icon = this.CreateMenuIcon("Icons.OpenWith") };
+            ToolTip.SetTip(open, link.Link);
+            open.Click += async (_, ev) =>
+            {
+                ev.Handled = true;
+                await LinkNavigator.OpenAsync(this, link.Link, OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control);
+            };
+            _issueLinkMenu = new ContextMenu();
+            _issueLinkMenu.Items.Add(open);
+            _issueLinkMenu.Open(this);
+            e.Handled = true;
+        }
+
+        private Models.InlineElement FindIssueLinkAt(Point point)
+        {
+            if (point.Y < 0 || point.Y > Bounds.Height)
+                return null;
+
+            foreach (var inline in _inlines)
+                if (inline.Element is { Type: Models.InlineElementType.Link } link &&
+                    point.X >= inline.X && point.X <= inline.X + inline.Text.WidthIncludingTrailingWhitespace)
+                    return link;
+            return null;
+        }
+
+        protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            _issueLinkMenu?.Close();
+            base.OnDetachedFromVisualTree(e);
         }
 
         protected override void OnPointerExited(PointerEventArgs e)
@@ -605,6 +650,7 @@ namespace SourceGit.Views
         private Models.InlineElementCollector _elements = new();
         private List<Inline> _inlines = [];
         private Models.InlineElement _lastHover = null;
+        private ContextMenu _issueLinkMenu;
         private bool _needRebuildInlines = false;
         private static readonly IBrush s_highlightBackground = new SolidColorBrush(Color.Parse("#E6F2C200"));
         private static readonly IBrush s_highlightForeground = Brushes.Black;

@@ -199,6 +199,17 @@ namespace SourceGit.ViewModels
             !_isLoadingChanges &&
             !_isCommitting;
 
+        public bool CanOpenExternalDiff => _selectedNode != null && _selectedChanges.Count == 1 &&
+            !_isLoadingChanges && !_isCommitting && !_selectedChanges[0].IsConflicted &&
+            !_selectedChanges[0].IsSubmodulePointerChange &&
+            !Directory.Exists(Native.OS.GetAbsPath(_selectedNode.RepoPath, _selectedChanges[0].Path));
+
+        public void OpenSelectedChangeInExternalDiffTool()
+        {
+            if (CanOpenExternalDiff && DetailContext is DiffContext diff)
+                diff.OpenExternalMergeTool();
+        }
+
         public string SaveSelectedChangesEncodingToolTip => CanSaveSelectedChangesWithEncoding
             ? App.Text("CommitFlow.Encoding.SaveTip", _selectedChanges.Count, SelectedSaveEncoding)
             : GetSaveEncodingDisabledReason();
@@ -1295,6 +1306,7 @@ namespace SourceGit.ViewModels
 
         private void UpdateDetailContext()
         {
+            OnPropertyChanged(nameof(CanOpenExternalDiff));
             var node = _selectedNode;
             if (node == null || _selectedChanges is not { Count: 1 })
             {
@@ -2016,6 +2028,7 @@ namespace SourceGit.ViewModels
                 return;
 
             _isLoadingChanges = value;
+            OnPropertyChanged(nameof(CanOpenExternalDiff));
             OnPropertyChanged(nameof(IsLoading));
             OnPropertyChanged(nameof(CanCommitSelectedNode));
             OnPropertyChanged(nameof(CommitButtonToolTip));
@@ -2028,6 +2041,7 @@ namespace SourceGit.ViewModels
 
         private void NotifyCommitAndPushStateChanged()
         {
+            OnPropertyChanged(nameof(CanOpenExternalDiff));
             OnPropertyChanged(nameof(CommitAvailabilityText));
             OnPropertyChanged(nameof(CanCommitAndPushSelectedNode));
             OnPropertyChanged(nameof(CommitAndPushButtonBackground));

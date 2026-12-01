@@ -55,9 +55,10 @@ internal static partial class Program
                 PumpFor(200);
                 var subject = (ISolidColorBrush)Application.Current.FindResource("Brush.CommitSubject");
                 var contents = (ISolidColorBrush)view.FindResource("Brush.Contents");
-                Check(subject.Opacity == 1 && WorkspaceContrast(subject.Color, contents.Color) >= 3.5 &&
-                    subject.Color.R == subject.Color.G && subject.Color.G == subject.Color.B,
-                    "Secondary history messages use lighter neutral gray without reducing opacity: " + theme);
+                var previousSubject = theme == ThemeVariant.Light ? Color.Parse("#989898") : Color.Parse("#929292");
+                Check(subject.Opacity == 1 && subject.Color.R == subject.Color.G && subject.Color.G == subject.Color.B &&
+                    Math.Abs(Math.Abs(subject.Color.R - contents.Color.R) * 2 - Math.Abs(previousSubject.R - contents.Color.R)) <= 1,
+                    "Secondary history messages halve their difference from the theme background without fading the whole row: " + theme);
                 var head = new SourceGit.Models.Commit { Decorators = [new SourceGit.Models.Decorator { Type = SourceGit.Models.DecoratorType.CurrentBranchHead }] };
                 var headText = (ISolidColorBrush)SourceGit.Converters.CommitConverters.SubjectToBrush.Convert(head, typeof(IBrush), null, null);
                 foreach (var isSelected in new[] { false, true })

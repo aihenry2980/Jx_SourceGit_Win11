@@ -59,6 +59,9 @@ internal static partial class Program
                 commit.Decorators = [decorator];
                 var menu = (ContextMenu)Invoke(histories, "CreateContextMenuForSingleCommit", repo, commit, false, decorator);
                 var copy = menu.Items.OfType<MenuItem>().Single(item => item.Classes.Contains("copy_branch_name"));
+                Check(!menu.Items.OfType<MenuItem>().Any(item => Equals(item.Header, "Set as Rebase Base Branch")) &&
+                    menu.Items.OfType<MenuItem>().SelectMany(item => item.Items.OfType<MenuItem>()).Count(item => Equals(item.Header, "Set as Rebase Base Branch")) == 1,
+                    "Set as Rebase Base Branch remains available once in the secondary branch menu, not the top level");
                 var preview = ((Control)copy.Header).GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("branch_name_preview"));
                 Check(preview.Text == branch.Name && Equals(ToolTip.GetTip(copy), branch.Name),
                     "Copy preview and tooltip show the exact clipboard value for " + branch.FriendlyName);
@@ -153,6 +156,17 @@ internal static partial class Program
                         Check(preview.FindAncestorOfType<Border>().Bounds.Width <= preview.Bounds.Width + 15,
                             "Copy previews fit their text rather than stretching across the menu row");
                         CheckRemoteCopyContrast(withRemote, theme.ToString());
+                        foreach (var action in panel.Children.OfType<MenuItem>().Where(item => item.IsEnabled && item.Header is Control header &&
+                            header.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Classes.Contains("menu_action_text"))))
+                        {
+                            action.IsSelected = true;
+                            PumpFor(20);
+                            Check(((Control)action.Header).GetVisualDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("menu_action_text"))
+                                .All(t => t.Foreground is Avalonia.Media.ISolidColorBrush brush && brush.Color == Avalonia.Media.Color.Parse("#FFF7FAFC")),
+                                "Checkout, merge, push and force-push action text reverses on hover in " + theme);
+                            CaptureUxFrame(window, "branch-action-hover-" + (branch.IsLocal ? "local" : branch.Remote) + "-" + theme);
+                            action.IsSelected = false;
+                        }
                         CaptureUxFrame(window, "branch-menu-" + (branch.IsLocal ? "local" : branch.Remote) + "-" + theme);
                     }
                     hosts.Children.Remove(panel);

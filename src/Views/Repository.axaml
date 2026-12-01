@@ -103,8 +103,19 @@
       <Setter Property="Background" Value="#B65C00"/>
     </Style>
     <Style Selector="Border.preset_rule_chip">
-      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border2}"/>
-      <Setter Property="Background" Value="{DynamicResource Brush.ToolBar}"/>
+      <Setter Property="BorderBrush" Value="#66000000"/>
+    </Style>
+    <Style Selector="Border.preset_rule_chip.exact_rule">
+      <Setter Property="Background" Value="#C62828"/>
+    </Style>
+    <Style Selector="Border.preset_rule_chip.contains_rule">
+      <Setter Property="Background" Value="#1565C0"/>
+    </Style>
+    <Style Selector="Border.preset_rule_chip.exclude_rule">
+      <Setter Property="Background" Value="#16743A"/>
+    </Style>
+    <Style Selector="Border.preset_rule_chip TextBlock">
+      <Setter Property="Foreground" Value="White"/>
     </Style>
     <Style Selector="Border.preset_rule_field">
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border2}"/>
@@ -637,7 +648,7 @@
               <v:PresetBranchRulePanel Rules="{Binding PresetBranchFilterDraft.ExactNames, Converter={x:Static c:StringConverters.ToPresetBranchRuleTokens}}">
                 <v:PresetBranchRulePanel.RuleTemplate>
                   <DataTemplate>
-                    <Border Classes="preset_rule_chip" Margin="0,0,4,0"
+                    <Border Classes="preset_rule_chip exact_rule" Margin="0,0,4,0"
                             Padding="4,2,4,2"
                             CornerRadius="4"
                             BorderThickness="1"
@@ -645,7 +656,7 @@
                             ContextRequested="OnPresetBranchRuleContextRequested">
                       <Grid ColumnDefinitions="16,*,22">
                         <TextBlock Classes="rule_kind" Text="=" FontWeight="Bold"
-                                   Foreground="{DynamicResource Brush.FG2}" VerticalAlignment="Center"
+                                   Foreground="White" VerticalAlignment="Center"
                                    ToolTip.Tip="{DynamicResource Text.Repository.BranchesVisibility.ExactNames}"/>
                         <TextBlock Grid.Column="1"
                                    VerticalAlignment="Center"
@@ -668,7 +679,7 @@
                           <Path Width="7"
                                 Height="7"
                                 Data="{StaticResource Icons.Close}"
-                                Fill="{DynamicResource Brush.FG2}"/>
+                                Fill="White"/>
                         </Button>
                       </Grid>
                     </Border>
@@ -714,7 +725,7 @@
               <v:PresetBranchRulePanel Rules="{Binding PresetBranchFilterDraft.ContainsPatterns, Converter={x:Static c:StringConverters.ToPresetBranchRuleTokens}}">
                 <v:PresetBranchRulePanel.RuleTemplate>
                   <DataTemplate>
-                    <Border Classes="preset_rule_chip" Margin="0,0,4,0"
+                    <Border Classes="preset_rule_chip contains_rule" Margin="0,0,4,0"
                             Padding="4,2,4,2"
                             CornerRadius="4"
                             BorderThickness="1"
@@ -722,7 +733,7 @@
                             ContextRequested="OnPresetBranchRuleContextRequested">
                       <Grid ColumnDefinitions="16,*,22">
                         <TextBlock Classes="rule_kind" Text="*" FontWeight="Bold"
-                                   Foreground="{DynamicResource Brush.FG2}" VerticalAlignment="Center"
+                                   Foreground="White" VerticalAlignment="Center"
                                    ToolTip.Tip="{DynamicResource Text.Repository.BranchesVisibility.ContainsPatterns}"/>
                         <TextBlock Grid.Column="1"
                                    VerticalAlignment="Center"
@@ -745,7 +756,7 @@
                           <Path Width="7"
                                 Height="7"
                                 Data="{StaticResource Icons.Close}"
-                                Fill="{DynamicResource Brush.FG2}"/>
+                                Fill="White"/>
                         </Button>
                       </Grid>
                     </Border>
@@ -791,7 +802,7 @@
               <v:PresetBranchRulePanel Rules="{Binding PresetBranchFilterDraft.ExcludeNames, Converter={x:Static c:StringConverters.ToPresetBranchRuleTokens}}">
                 <v:PresetBranchRulePanel.RuleTemplate>
                   <DataTemplate>
-                    <Border Classes="preset_rule_chip" Margin="0,0,4,0"
+                    <Border Classes="preset_rule_chip exclude_rule" Margin="0,0,4,0"
                             Padding="4,2,4,2"
                             CornerRadius="4"
                             BorderThickness="1"
@@ -799,7 +810,7 @@
                             ContextRequested="OnPresetBranchRuleContextRequested">
                       <Grid ColumnDefinitions="16,*,22">
                         <TextBlock Classes="rule_kind" Text="-" FontWeight="Bold"
-                                   Foreground="{DynamicResource Brush.FG2}" VerticalAlignment="Center"
+                                   Foreground="White" VerticalAlignment="Center"
                                    ToolTip.Tip="{DynamicResource Text.Repository.BranchesVisibility.ExcludeNames}"/>
                         <TextBlock Grid.Column="1"
                                    VerticalAlignment="Center"
@@ -822,7 +833,7 @@
                           <Path Width="7"
                                 Height="7"
                                 Data="{StaticResource Icons.Close}"
-                                Fill="{DynamicResource Brush.FG2}"/>
+                                Fill="White"/>
                         </Button>
                       </Grid>
                     </Border>

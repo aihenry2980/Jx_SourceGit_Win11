@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 
 internal static partial class Program
@@ -101,8 +102,11 @@ internal static partial class Program
                 CaptureUxFrame(window, "filter-draft-" + locale);
             }
             var chips = view.GetVisualDescendants().OfType<Border>().Where(border => border.Classes.Contains("preset_rule_chip")).ToList();
-            Check(chips.Count >= 3 && chips.All(chip => Equals(chip.Background, chips[0].Background) && Equals(chip.BorderBrush, chips[0].BorderBrush)),
-                "Exact, contains and exclusion rule chips share a neutral background and border");
+            Check(chips.Count >= 3 && chips.All(chip => chip.Background is ISolidColorBrush brush && brush.Color ==
+                (chip.Classes.Contains("exact_rule") ? Color.Parse("#C62828") : chip.Classes.Contains("contains_rule") ? Color.Parse("#1565C0") : Color.Parse("#16743A"))),
+                "Exact, contains and exclusion rules use clearly visible red, blue and green chips");
+            Check(chips.All(chip => chip.GetVisualDescendants().OfType<TextBlock>().All(t => t.Foreground is ISolidColorBrush brush && brush.Color == Colors.White)),
+                "All rule text and markers remain white on the solid colored chips");
             var markers = chips.SelectMany(chip => chip.GetVisualDescendants().OfType<TextBlock>())
                 .Where(text => text.Classes.Contains("rule_kind")).Select(text => text.Text).Distinct().ToArray();
             Check(markers.Contains("=") && markers.Contains("*") && markers.Contains("-"),

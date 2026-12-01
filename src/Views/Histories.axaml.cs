@@ -2522,7 +2522,7 @@ namespace SourceGit.Views
             submenu.Items.Add(undoLastRebase);
             menu.Items.Add(submenu);
             AddLevel1BranchFilterModeMenuItem(menu, filterModeVm, actionBackground);
-            AddLevel1SetRebaseBaseBranchMenuItem(menu, repo, current, actionBackground);
+            AddSubmenuSetRebaseBaseBranchMenuItem(submenu, repo, current, actionBackground);
             AddLevel1PushBranchMenuItem(menu, repo, current, actionBackground, color);
             AddLevel1CheckoutRebaseAndForcePushMenuItem(menu, repo, current, actionBackground, color);
             AddLevel1ForcePushBranchMenuItem(menu, repo, current, actionBackground, color);
@@ -2707,7 +2707,7 @@ namespace SourceGit.Views
             menu.Items.Add(submenu);
             AddLevel1BranchFilterModeMenuItem(menu, filterModeVm, actionBackground);
             AddLevel1CheckoutBranchMenuItem(menu, repo, branch, branch.Name, actionBackground, color);
-            AddLevel1SetRebaseBaseBranchMenuItem(menu, repo, branch, actionBackground);
+            AddSubmenuSetRebaseBaseBranchMenuItem(submenu, repo, branch, actionBackground);
             AddLevel1MergeBranchMenuItem(menu, repo, branch, current, merged, actionBackground, color);
             AddLevel1PushBranchMenuItem(menu, repo, branch, actionBackground, color);
             AddLevel1CheckoutRebaseAndForcePushMenuItem(menu, repo, branch, actionBackground, color);
@@ -2797,7 +2797,7 @@ namespace SourceGit.Views
             menu.Items.Add(submenu);
             AddLevel1BranchFilterModeMenuItem(menu, filterModeVm, actionBackground, remoteIndent);
             AddLevel1CheckoutBranchMenuItem(menu, repo, branch, name, actionBackground, color, remoteIndent);
-            AddLevel1SetRebaseBaseBranchMenuItem(menu, repo, branch, actionBackground, remoteIndent);
+            AddSubmenuSetRebaseBaseBranchMenuItem(submenu, repo, branch, actionBackground);
             AddLevel1MergeBranchMenuItem(menu, repo, branch, current, merged, actionBackground, color, remoteIndent);
             AddLevel1CopyBranchNameMenuItem(menu, branch, actionBackground, remoteIndent);
             delete.Margin = remoteIndent;
@@ -2862,6 +2862,7 @@ namespace SourceGit.Views
             };
             header.Children.Add(new TextBlock
             {
+                Classes = { "menu_action_text" },
                 Text = App.Text(resourceKey).TrimEnd('.', '\u2026'),
                 VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
             });
@@ -2883,7 +2884,7 @@ namespace SourceGit.Views
             };
             ToolTip.SetTip(chip, commit.SHA);
             header.Children.Add(chip);
-            header.Children.Add(new TextBlock { Text = "...", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
+            header.Children.Add(new TextBlock { Classes = { "menu_action_text" }, Text = "...", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
             return header;
         }
 
@@ -2909,10 +2910,10 @@ namespace SourceGit.Views
                 VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
             };
 
-            header.Children.Add(new TextBlock() { Text = action, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
+            header.Children.Add(new TextBlock() { Classes = { "menu_action_text" }, Text = action, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
             header.Children.Add(CreateBranchNameHighlight(repo, branch, explicitColor));
             if (!string.IsNullOrEmpty(suffix))
-                header.Children.Add(new TextBlock() { Text = suffix, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
+                header.Children.Add(new TextBlock() { Classes = { "menu_action_text" }, Text = suffix, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
             return header;
         }
 
@@ -2925,7 +2926,7 @@ namespace SourceGit.Views
         {
             var text = App.Text(resourceKey, branchName);
             if (branch == null || string.IsNullOrEmpty(text))
-                return new TextBlock() { Text = text?.Replace("$", string.Empty), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+                return new TextBlock() { Classes = { "menu_action_text" }, Text = text?.Replace("$", string.Empty), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
 
             var header = new StackPanel()
             {
@@ -2943,7 +2944,7 @@ namespace SourceGit.Views
                 if (i % 2 == 1)
                     header.Children.Add(CreateBranchNameHighlight(repo, branch, explicitColor));
                 else
-                    header.Children.Add(new TextBlock() { Text = parts[i], VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
+                    header.Children.Add(new TextBlock() { Classes = { "menu_action_text" }, Text = parts[i], VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
             }
 
             return header;
@@ -2966,13 +2967,13 @@ namespace SourceGit.Views
                 VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
             };
 
-            header.Children.Add(new TextBlock() { Text = action, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
+            header.Children.Add(new TextBlock() { Classes = { "menu_action_text" }, Text = action, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
             header.Children.Add(CreateBranchNameHighlight(repo, source, sourceColor));
-            header.Children.Add(new TextBlock() { Text = connector, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
+            header.Children.Add(new TextBlock() { Classes = { "menu_action_text" }, Text = connector, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
             if (destination != null)
                 header.Children.Add(CreateBranchNameHighlight(repo, destination, destinationColor));
             else if (!string.IsNullOrWhiteSpace(unresolvedDestination))
-                header.Children.Add(new TextBlock() { Text = unresolvedDestination, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
+                header.Children.Add(new TextBlock() { Classes = { "menu_action_text" }, Text = unresolvedDestination, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
             return header;
         }
 
@@ -3096,7 +3097,7 @@ namespace SourceGit.Views
             item.Classes.Add("branch_action");
             item.Classes.Add("force_push");
             var header = CreateBranchPairActionHeader(repo, "Checkout", branch, "& rebase onto", target, branchColor);
-            ((StackPanel)header).Children.Add(new TextBlock() { Text = "& force push", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
+            ((StackPanel)header).Children.Add(new TextBlock() { Classes = { "menu_action_text" }, Text = "& force push", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
             item.Header = header;
             item.Icon = CreateBranchActionIcon(item, "Icons.Rebase");
             item.Background = background;
@@ -3113,12 +3114,11 @@ namespace SourceGit.Views
             menu.Items.Add(item);
         }
 
-        private static void AddLevel1SetRebaseBaseBranchMenuItem(
-            ContextMenu menu,
+        private static void AddSubmenuSetRebaseBaseBranchMenuItem(
+            MenuItem menu,
             ViewModels.Repository repo,
             Models.Branch branch,
-            IBrush background,
-            Thickness? margin = null)
+            IBrush background)
         {
             var item = new MenuItem();
             item.Classes.Add("branch_action");
@@ -3126,8 +3126,6 @@ namespace SourceGit.Views
             item.Icon = CreateBranchActionIcon(item, "Icons.Star");
             item.Background = background;
             item.IsEnabled = !repo.IsRebaseBaseBranch(branch);
-            if (margin.HasValue)
-                item.Margin = margin.Value;
             if (!item.IsEnabled)
                 ToolTip.SetTip(item, "Current rebase base branch");
             item.Click += (_, e) =>

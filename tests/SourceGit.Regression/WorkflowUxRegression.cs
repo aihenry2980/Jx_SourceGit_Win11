@@ -14,6 +14,7 @@ internal static partial class Program
     private static void TestWorkflowUx()
     {
         TestCommitScopePresentation();
+        TestCommitFlowExternalDiff();
         TestBackgroundTaskPresentation();
         TestRecursiveFetchFlyout();
         TestRecursiveFetchProgressAndRetry();

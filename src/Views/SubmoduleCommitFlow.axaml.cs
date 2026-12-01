@@ -149,6 +149,18 @@ namespace SourceGit.Views
                 var fullPath = Native.OS.GetAbsPath(node.RepoPath, change.Path);
                 var fileName = Path.GetFileName(change.Path);
 
+                var openDiff = new MenuItem
+                {
+                    Header = "Open diff with default tool",
+                    Icon = this.CreateMenuIcon("Icons.OpenWith"),
+                    IsEnabled = vm.CanOpenExternalDiff,
+                };
+                openDiff.Click += (_, ev) =>
+                {
+                    vm.OpenSelectedChangeInExternalDiffTool();
+                    ev.Handled = true;
+                };
+
                 var copyFileName = new MenuItem
                 {
                     Header = "Copy file name",
@@ -210,6 +222,7 @@ namespace SourceGit.Views
                 menu.Items.Add(copyFullPath);
                 menu.Items.Add(new MenuItem { Header = "-" });
                 menu.Items.Add(openInVSCode);
+                menu.Items.Add(openDiff);
                 menu.Items.Add(openContainingFolder);
             }
 
@@ -238,6 +251,13 @@ namespace SourceGit.Views
             if (DataContext is ViewModels.SubmoduleCommitFlow vm)
                 await vm.SaveSelectedChangesWithEncodingAsync();
 
+            e.Handled = true;
+        }
+
+        private void OnOpenExternalDiffClicked(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is ViewModels.SubmoduleCommitFlow vm)
+                vm.OpenSelectedChangeInExternalDiffTool();
             e.Handled = true;
         }
 

@@ -393,6 +393,12 @@
               <TextBlock Text="{Binding EncodingSelectionSummary}"
                          ToolTip.Tip="{Binding EncodingSelectionToolTip}"/>
               <WrapPanel Orientation="Horizontal">
+                  <Button x:Name="OpenExternalDiffButton" Classes="icon_button" Width="30" Height="30" Margin="0,0,6,0"
+                          ToolTip.Tip="Open diff with default tool"
+                          AutomationProperties.Name="Open diff with default tool"
+                          IsEnabled="{Binding CanOpenExternalDiff}" Click="OnOpenExternalDiffClicked">
+                    <Path Width="16" Height="16" Data="{StaticResource Icons.OpenWith}"/>
+                  </Button>
                 <TextBlock MaxWidth="160" Margin="0,0,8,0"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis"

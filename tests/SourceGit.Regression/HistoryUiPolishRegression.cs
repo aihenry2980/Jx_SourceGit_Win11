@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
@@ -21,6 +22,8 @@ internal static partial class Program
         TestCommitTimeRecency();
         TestHistorySelectionAndHover();
         TestClickableHistoryTickets();
+        TestFullMessageLinkActivation();
+        TestDetachedHeadWarning();
         TestCheckoutWithoutSubmodules();
     }
 
@@ -219,7 +222,7 @@ internal static partial class Program
                 object[] Inlines() => ((IEnumerable)field.GetValue(message)).Cast<object>().ToArray();
                 var inlines = Inlines();
                 var idleColor = ColorOf(message.Foreground);
-                var expectedIdle = theme == ThemeVariant.Light ? Color.Parse("#808080") : Color.Parse("#B4B4B4");
+                var expectedIdle = theme == ThemeVariant.Light ? Color.Parse("#CCCCCC") : Color.Parse("#575757");
                 Check(idleColor == expectedIdle && inlines.Any(i => ColorOf((IBrush)i.GetType().GetProperty("RenderBrush").GetValue(i)) == idleColor),
                     "Ordinary commit messages paint neutral gray before hover, independently of general text colors");
                 var texts = inlines.Select(i => i.GetType().GetProperty("Text").GetValue(i)).ToArray();
@@ -306,6 +309,12 @@ internal static partial class Program
         var previousTheme = Application.Current.RequestedThemeVariant;
         var previousZoom = Prefs.Instance.HistoriesZoom;
         var previousAccent = Prefs.Instance.MainAccentColor;
+        var backendField = typeof(SourceGit.Native.OS).GetField("_backend", BindingFlags.Static | BindingFlags.NonPublic);
+        var oldBackend = (SourceGit.Native.OS.IBackend)backendField.GetValue(null);
+        var proxy = DispatchProxy.Create<SourceGit.Native.OS.IBackend, IssueBrowserProbe>();
+        var browser = (IssueBrowserProbe)proxy;
+        browser.Inner = oldBackend;
+        backendField.SetValue(null, proxy);
         var view = new Histories
         {
             DataContext = repo.Histories,
@@ -351,6 +360,28 @@ internal static partial class Program
                         "Hover preserves link blue, formatted text and layout instead of turning a clickable ticket into ordinary black text");
                     Check(Equals(ToolTip.GetTip(message), "https://example.invalid/browse/ABC-123") && message.Cursor?.ToString() == "Hand",
                         "Blue tickets retain their configured URL and hand cursor");
+                    var before = browser.Urls.Count;
+                    window.MouseDown(position, MouseButton.Left);
+                    window.MouseUp(position, MouseButton.Left);
+                    PumpFor(30);
+                    Check(browser.Urls.Count == before && !window.OwnedWindows.Any(),
+                        "Ordinary clicks on Jira tickets select the row without opening a browser or confirmation dialog");
+                    window.MouseDown(position, MouseButton.Left, RawInputModifiers.Control);
+                    window.MouseUp(position, MouseButton.Left, RawInputModifiers.Control);
+                    PumpFor(30);
+                    Check(browser.Urls.Count == before + 1 && browser.Urls[^1] == "https://example.invalid/browse/ABC-123",
+                        "Ctrl+click opens the exact configured URL once");
+                    window.MouseDown(position, MouseButton.Right);
+                    window.MouseUp(position, MouseButton.Right);
+                    PumpFor(30);
+                    var linkMenu = (ContextMenu)typeof(CommitSubjectPresenter).GetField("_issueLinkMenu", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(message);
+                    Check(linkMenu is { IsOpen: true } && linkMenu.Items.OfType<MenuItem>().Single().Header is "Go to URL",
+                        "Right-clicking a ticket offers Go to URL rather than triggering navigation or the commit action menu");
+                    linkMenu.Items.OfType<MenuItem>().Single().RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+                    PumpFor(30);
+                    Check(browser.Urls.Count == before + 2 && browser.Urls[^1] == "https://example.invalid/browse/ABC-123",
+                        "Explicit Go to URL opens the same configured URL");
+                    linkMenu.Close();
                     window.MouseMove(new Point(2, 2));
                     PumpFor(20);
                 }
@@ -363,6 +394,7 @@ internal static partial class Program
             repo.Close();
             Prefs.Instance.HistoriesZoom = previousZoom;
             Prefs.Instance.MainAccentColor = previousAccent;
+            backendField.SetValue(null, oldBackend);
             Application.Current.RequestedThemeVariant = previousTheme;
         }
     }

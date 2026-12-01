@@ -302,6 +302,12 @@
                 <TextBlock Classes="table_header"
                            Text="{DynamicResource Text.Histories.Header.GraphAndSubject}"
                            VerticalAlignment="Center"/>
+                <Border x:Name="DetachedHeadWarning" Padding="6,2" CornerRadius="3"
+                        Background="#C62828" BorderBrush="#8E1717" BorderThickness="1"
+                        IsVisible="{Binding IsDetachedHead}"
+                        ToolTip.Tip="Detached HEAD: commits made here are not attached to a branch.">
+                  <TextBlock Text="NO BRANCH" Foreground="White" FontWeight="Bold" FontSize="12"/>
+                </Border>
                 <Border Height="18"
                         Padding="6,0"
                         CornerRadius="4"
