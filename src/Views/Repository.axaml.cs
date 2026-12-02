@@ -6,11 +6,13 @@ using System.Threading.Tasks;
 
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace SourceGit.Views
 {
@@ -41,6 +43,14 @@ namespace SourceGit.Views
         {
             TxtSearchCommitsBox?.Focus();
             e.Handled = true;
+        }
+
+        private async void OnMachineIdentityDoubleTapped(object sender, TappedEventArgs e)
+        {
+            e.Handled = true;
+            var dialog = new Preferences();
+            dialog.OpenMachineTagSettings();
+            await App.ShowDialog(dialog);
         }
 
         private void OnSearchCommitPanelPropertyChanged(object sender, AvaloniaPropertyChangedEventArgs e)
@@ -1764,7 +1774,19 @@ namespace SourceGit.Views
             var menu = new ContextMenu()
             {
                 Placement = PlacementMode.BottomEdgeAlignedLeft,
+                MaxHeight = 300,
             };
+            ScrollViewer.SetVerticalScrollBarVisibility(menu, ScrollBarVisibility.Auto);
+            menu.AddHandler(PointerWheelChangedEvent, (_, e) =>
+            {
+                var scroll = menu.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+                if (scroll != null)
+                {
+                    scroll.Offset = new Vector(scroll.Offset.X,
+                        Math.Clamp(scroll.Offset.Y - e.Delta.Y * 48, 0, Math.Max(0, scroll.Extent.Height - scroll.Viewport.Height)));
+                    e.Handled = true;
+                }
+            }, RoutingStrategies.Tunnel, true);
 
             var selected = GetPresetBranchSuggestionSelectedIndex(textBox, suggestions.Count);
             for (var i = 0; i < suggestions.Count; i++)
@@ -1923,13 +1945,10 @@ namespace SourceGit.Views
                 .Distinct(StringComparer.Ordinal)
                 .Where(x => !existing.Contains(x))
                 .ToList();
-            var starts = allBranchNames
-                .Where(x => x.StartsWith(query, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(x => x, StringComparer.OrdinalIgnoreCase);
-            var contains = allBranchNames
-                .Where(x => !x.StartsWith(query, StringComparison.OrdinalIgnoreCase) && x.Contains(query, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(x => x, StringComparer.OrdinalIgnoreCase);
-            return starts.Concat(contains).Take(12).ToList();
+            return allBranchNames.Select(name => (Name: name, Rank: Models.BranchNameMatcher.Rank(name, query)))
+                .Where(x => x.Rank >= 0).OrderBy(x => x.Rank)
+                .ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+                .Take(200).Select(x => x.Name).ToList();
         }
         private readonly DataFormat<string> _dndPresetBranchNameFormat = DataFormat.CreateStringApplicationFormat("sourcegit-dnd-branch-filter-name");
         private readonly Dictionary<TextBox, ContextMenu> _presetBranchSuggestionMenus = [];

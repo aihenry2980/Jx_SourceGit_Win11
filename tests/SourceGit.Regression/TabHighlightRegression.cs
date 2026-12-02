@@ -63,7 +63,7 @@ internal static partial class Program
                 PumpFor(100);
                 var active = Frame(0);
                 var inactive = Frame(1);
-                var paleColor = Color.FromRgb(191, 239, 255);
+                var paleColor = Color.FromRgb(153, 229, 255);
                 var selectedColor = Color.FromRgb(0, 85, 114);
                 Check(((ISolidColorBrush)inactive.Background).Color == paleColor,
                     "Inactive tab keeps its highlight hue as a pale background in " + theme);
@@ -145,7 +145,7 @@ internal static partial class Program
                 pages[1].Node.Bookmark = 6;
                 pages[0].Node.Bookmark = 1;
                 PumpFor(50);
-                Check(((ISolidColorBrush)Frame(0).Background).Color == Color.FromRgb(255, 191, 191),
+                Check(((ISolidColorBrush)Frame(0).Background).Color == Color.FromRgb(255, 153, 153),
                     "Changing an inactive highlight immediately updates its pale background");
                 pages[0].Node.Bookmark = 6;
 

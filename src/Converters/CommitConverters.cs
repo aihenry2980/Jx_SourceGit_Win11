@@ -137,6 +137,6 @@ namespace SourceGit.Converters
         private static readonly IBrush s_currentBranchSHAForegroundBrush = new SolidColorBrush(Color.Parse("#FF22272E"));
         private static readonly IBrush s_offBranchSHAForegroundBrush = new SolidColorBrush(Color.Parse("#FFA4ABB3"));
         private static readonly IBrush s_headSubjectForegroundBrush = new SolidColorBrush(Color.Parse("#FF5C5C5C"));
-        private static readonly IBrush s_headLinkForegroundBrush = new SolidColorBrush(Color.Parse("#FF1B5BAB"));
+        private static readonly IBrush s_headLinkForegroundBrush = new SolidColorBrush(Color.Parse("#FF3F5F87"));
     }
 }

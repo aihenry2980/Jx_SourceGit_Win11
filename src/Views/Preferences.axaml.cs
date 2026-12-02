@@ -8,11 +8,23 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 
 namespace SourceGit.Views
 {
     public partial class Preferences : ChromelessWindow
     {
+        public void OpenMachineTagSettings()
+        {
+            SettingsTabs.SelectedIndex = 2;
+            Opened += (_, _) => Dispatcher.UIThread.Post(() =>
+            {
+                MachineTagTextInput.BringIntoView();
+                MachineTagTextInput.Focus();
+                MachineTagTextInput.SelectAll();
+            }, DispatcherPriority.Loaded);
+        }
+
         public static readonly DirectProperty<Preferences, string> GitVersionProperty =
             AvaloniaProperty.RegisterDirect<Preferences, string>(
                 nameof(GitVersion),

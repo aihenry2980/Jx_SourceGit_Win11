@@ -107,9 +107,9 @@ namespace SourceGit.Views
             }
             else if (highlight is { Color: var hue })
                 color = Color.FromArgb(hue.A,
-                    (byte)(hue.R + (255 - hue.R) * 0.75),
-                    (byte)(hue.G + (255 - hue.G) * 0.75),
-                    (byte)(hue.B + (255 - hue.B) * 0.75));
+                    (byte)(hue.R + (255 - hue.R) * 0.60),
+                    (byte)(hue.G + (255 - hue.G) * 0.60),
+                    (byte)(hue.B + (255 - hue.B) * 0.60));
 
             SetCurrentValue(BackgroundProperty, new SolidColorBrush(color));
             static double Linearize(byte channel)
@@ -581,12 +581,11 @@ namespace SourceGit.Views
                         var dupIdx = i;
                         var setter = new MenuItem();
                         setter.Header = icon;
-                        setter.Click += (_, ev) =>
+                        setter.Click += async (_, ev) =>
                         {
-                            page.Node.Bookmark = dupIdx;
-                            if (page.Data is ViewModels.Repository pageRepo)
-                                pageRepo.NotifyAccentColorChanged();
                             ev.Handled = true;
+                            if (DataContext is ViewModels.Launcher owner)
+                                await owner.SetRepositoryHighlightAsync(page.Node, dupIdx);
                         };
                         bookmark.Items.Add(setter);
                     }

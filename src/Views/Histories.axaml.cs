@@ -2430,12 +2430,6 @@ namespace SourceGit.Views
                 actionBackground.Color = CreateBranchActionBackground(nextColor, true).Color;
             };
 
-            var visibility = new MenuItem();
-            visibility.Classes.Add("filter_mode_switcher");
-            visibility.Header = filterModeVm;
-            submenu.Items.Add(visibility);
-            submenu.Items.Add(new MenuItem() { Header = "-" });
-
             if (!string.IsNullOrEmpty(current.Upstream))
             {
                 var upstream = current.Upstream.Substring(13);
@@ -2526,7 +2520,7 @@ namespace SourceGit.Views
             AddLevel1PushBranchMenuItem(menu, repo, current, actionBackground, color);
             AddLevel1CheckoutRebaseAndForcePushMenuItem(menu, repo, current, actionBackground, color);
             AddLevel1ForcePushBranchMenuItem(menu, repo, current, actionBackground, color);
-            AddLevel1CopyBranchNameMenuItem(menu, current, actionBackground);
+            AddLevel1CopyBranchNameMenuItem(menu, current, actionBackground, color);
         }
 
         private void FillOtherLocalBranchMenu(ContextMenu menu, ViewModels.Repository repo, Models.Branch branch, Models.Branch current, bool merged, uint decoratorColor, int commitColorIndex)
@@ -2550,28 +2544,12 @@ namespace SourceGit.Views
                 actionBackground.Color = CreateBranchActionBackground(nextColor, true).Color;
             };
 
-            var visibility = new MenuItem();
-            visibility.Classes.Add("filter_mode_switcher");
-            visibility.Header = filterModeVm;
-            submenu.Items.Add(visibility);
-            submenu.Items.Add(new MenuItem() { Header = "-" });
-
             if (!repo.IsBare)
             {
                 var hasNoWorktree = string.IsNullOrEmpty(branch.WorktreePath);
 
                 if (hasNoWorktree)
                 {
-                    var checkout = new MenuItem();
-                    checkout.Header = App.Text("BranchCM.Checkout", branch.Name);
-                    checkout.Icon = this.CreateMenuIcon("Icons.Check");
-                    checkout.Click += async (_, e) =>
-                    {
-                        await repo.CheckoutBranchAsync(branch);
-                        e.Handled = true;
-                    };
-                    submenu.Items.Add(checkout);
-
                     var checkoutAsWorktree = new MenuItem();
                     checkoutAsWorktree.Header = App.Text("BranchCM.CheckoutAsWorktree", branch.Name);
                     checkoutAsWorktree.Icon = this.CreateMenuIcon("Icons.Worktree.Add");
@@ -2584,55 +2562,7 @@ namespace SourceGit.Views
                     };
                     submenu.Items.Add(checkoutAsWorktree);
                 }
-                else
-                {
-                    var checkout = new MenuItem();
-                    checkout.Header = App.Text("BranchCM.SwitchToWorktree", branch.Name);
-                    checkout.Icon = this.CreateMenuIcon("Icons.Check");
-                    checkout.Click += async (_, e) =>
-                    {
-                        await repo.CheckoutBranchAsync(branch);
-                        e.Handled = true;
-                    };
-                    submenu.Items.Add(checkout);
-                }
-
-                var merge = new MenuItem();
-                merge.Header = CreateMergeBranchHeader(repo, branch, current, color);
-                merge.Icon = App.CreateMenuIcon("Icons.Merge");
-                merge.IsEnabled = !merged;
-                merge.Click += (_, e) =>
-                {
-                    if (repo.CanCreatePopup())
-                        repo.ShowPopup(new ViewModels.Merge(repo, branch, current.Name, false));
-                    e.Handled = true;
-                };
-                submenu.Items.Add(merge);
             }
-            else
-            {
-                var checkout = new MenuItem();
-                checkout.Header = App.Text("BranchCM.SwitchToWorktree", branch.Name);
-                checkout.Icon = this.CreateMenuIcon("Icons.Check");
-                checkout.Click += async (_, e) =>
-                {
-                    await repo.CheckoutBranchAsync(branch);
-                    e.Handled = true;
-                };
-                submenu.Items.Add(checkout);
-            }
-
-            var push = new MenuItem();
-            push.Header = CreateLocalizedBranchActionHeader(repo, "BranchCM.Push", branch, branch.Name);
-            push.Icon = this.CreateMenuIcon("Icons.Push");
-            push.IsEnabled = repo.Remotes.Count > 0;
-            push.Click += (_, e) =>
-            {
-                if (repo.CanCreatePopup())
-                    repo.ShowPopup(new ViewModels.Push(repo, branch));
-                e.Handled = true;
-            };
-            submenu.Items.Add(push);
 
             var pin = new MenuItem();
             pin.Header = CreateLocalizedBranchActionHeader(repo,
@@ -2700,10 +2630,6 @@ namespace SourceGit.Views
             };
 
             submenu.Items.Add(compare);
-            submenu.Items.Add(new MenuItem() { Header = "-" });
-
-            var copy = this.CreateCopyBranchNameMenuItem(branch);
-            submenu.Items.Add(copy);
             menu.Items.Add(submenu);
             AddLevel1BranchFilterModeMenuItem(menu, filterModeVm, actionBackground);
             AddLevel1CheckoutBranchMenuItem(menu, repo, branch, branch.Name, actionBackground, color);
@@ -2712,7 +2638,7 @@ namespace SourceGit.Views
             AddLevel1PushBranchMenuItem(menu, repo, branch, actionBackground, color);
             AddLevel1CheckoutRebaseAndForcePushMenuItem(menu, repo, branch, actionBackground, color);
             AddLevel1ForcePushBranchMenuItem(menu, repo, branch, actionBackground, color);
-            AddLevel1CopyBranchNameMenuItem(menu, branch, actionBackground);
+            AddLevel1CopyBranchNameMenuItem(menu, branch, actionBackground, color);
             menu.Items.Add(delete);
         }
 
@@ -2741,23 +2667,6 @@ namespace SourceGit.Views
                 actionBackground.Color = CreateBranchActionBackground(nextColor, false).Color;
             };
 
-            var visibility = new MenuItem();
-            visibility.Classes.Add("filter_mode_switcher");
-            visibility.Header = filterModeVm;
-            submenu.Items.Add(visibility);
-            submenu.Items.Add(new MenuItem() { Header = "-" });
-
-            var checkout = new MenuItem();
-            checkout.Header = App.Text("BranchCM.Checkout", name);
-            checkout.Icon = App.CreateMenuIcon("Icons.Check");
-            checkout.IsEnabled = !repo.IsBare;
-            checkout.Click += async (_, e) =>
-            {
-                await repo.CheckoutBranchAsync(branch);
-                e.Handled = true;
-            };
-            submenu.Items.Add(checkout);
-
             var checkoutAsWorktree = new MenuItem();
             checkoutAsWorktree.Header = App.Text("BranchCM.CheckoutAsWorktree", name);
             checkoutAsWorktree.Icon = App.CreateMenuIcon("Icons.Worktree.Add");
@@ -2768,19 +2677,6 @@ namespace SourceGit.Views
                 e.Handled = true;
             };
             submenu.Items.Add(checkoutAsWorktree);
-
-            var merge = new MenuItem();
-            merge.Header = CreateMergeBranchHeader(repo, branch, current, color);
-            merge.Icon = App.CreateMenuIcon("Icons.Merge");
-            merge.IsEnabled = !merged;
-            merge.Click += (_, e) =>
-            {
-                if (repo.CanCreatePopup())
-                    repo.ShowPopup(new ViewModels.Merge(repo, branch, current.Name, false));
-                e.Handled = true;
-            };
-
-            submenu.Items.Add(merge);
 
             var delete = new MenuItem();
             delete.Classes.Add("delete_branch");
@@ -2799,7 +2695,7 @@ namespace SourceGit.Views
             AddLevel1CheckoutBranchMenuItem(menu, repo, branch, name, actionBackground, color, remoteIndent);
             AddSubmenuSetRebaseBaseBranchMenuItem(submenu, repo, branch, actionBackground);
             AddLevel1MergeBranchMenuItem(menu, repo, branch, current, merged, actionBackground, color, remoteIndent);
-            AddLevel1CopyBranchNameMenuItem(menu, branch, actionBackground, remoteIndent);
+            AddLevel1CopyBranchNameMenuItem(menu, branch, actionBackground, color, remoteIndent);
             delete.Margin = remoteIndent;
             menu.Items.Add(delete);
         }
@@ -2819,9 +2715,12 @@ namespace SourceGit.Views
         {
             var checkout = new MenuItem();
             checkout.Classes.Add("branch_action");
-            checkout.Header = CreateBranchActionHeader(repo, "Checkout", branch, "...", branchColor);
+            checkout.Header = string.IsNullOrEmpty(branch.WorktreePath)
+                ? CreateBranchActionHeader(repo, "Checkout", branch, "...", branchColor)
+                : CreateLocalizedBranchActionHeader(repo, "BranchCM.SwitchToWorktree", branch, branch.Name);
+            checkout.AddCheckoutSubmoduleShortcut(repo, branch);
             checkout.Icon = CreateBranchActionIcon(checkout, "Icons.Check");
-            checkout.IsEnabled = !repo.IsBare;
+            checkout.IsEnabled = !repo.IsBare || !string.IsNullOrEmpty(branch.WorktreePath);
             checkout.Background = background;
             if (margin.HasValue)
                 checkout.Margin = margin.Value;
@@ -3136,9 +3035,9 @@ namespace SourceGit.Views
             menu.Items.Add(item);
         }
 
-        private void AddLevel1CopyBranchNameMenuItem(ContextMenu menu, Models.Branch branch, IBrush background, Thickness? margin = null)
+        private void AddLevel1CopyBranchNameMenuItem(ContextMenu menu, Models.Branch branch, IBrush background, uint color, Thickness? margin = null)
         {
-            var copy = this.CreateCopyBranchNameMenuItem(branch);
+            var copy = this.CreateCopyBranchNameMenuItem(branch, color);
             copy.Classes.Add("branch_action");
             copy.Icon = CreateBranchActionIcon(copy, "Icons.Copy");
             copy.Background = background;

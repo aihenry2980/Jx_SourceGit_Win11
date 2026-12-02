@@ -30,7 +30,7 @@
       <Color x:Key="Color.History.SelectionBackground">#FFE2E5E8</Color>
       <Color x:Key="Color.History.SelectionBorder">#FF8D959E</Color>
       <Color x:Key="Color.History.SubjectForeground">#FFCCCCCC</Color>
-      <Color x:Key="Color.History.LinkForeground">#FF1B5BAB</Color>
+      <Color x:Key="Color.History.LinkForeground">#FF3F5F87</Color>
       <Color x:Key="Color.History.TimeToday">#FF10234D</Color>
       <Color x:Key="Color.History.TimeYesterday">#FF3278CA</Color>
       <Color x:Key="Color.History.TimeOlder">#FF808080</Color>
@@ -77,7 +77,7 @@
       <Color x:Key="Color.History.SelectionBorder">#FF949CA6</Color>
       <Color x:Key="Color.History.HoverForeground">#FFFFFFFF</Color>
       <Color x:Key="Color.History.SubjectForeground">#FF575757</Color>
-      <Color x:Key="Color.History.LinkForeground">#FF82BFFF</Color>
+      <Color x:Key="Color.History.LinkForeground">#FFA1C0E0</Color>
       <Color x:Key="Color.History.TimeToday">#FFDBEAFF</Color>
       <Color x:Key="Color.History.TimeYesterday">#FF6B9FDB</Color>
       <Color x:Key="Color.History.TimeOlder">#FF9F9F9F</Color>

@@ -62,6 +62,17 @@ internal static partial class Program
                 Check(!menu.Items.OfType<MenuItem>().Any(item => Equals(item.Header, "Set as Rebase Base Branch")) &&
                     menu.Items.OfType<MenuItem>().SelectMany(item => item.Items.OfType<MenuItem>()).Count(item => Equals(item.Header, "Set as Rebase Base Branch")) == 1,
                     "Set as Rebase Base Branch remains available once in the secondary branch menu, not the top level");
+                var secondary = menu.Items.OfType<MenuItem>().SelectMany(item => item.Items.OfType<MenuItem>()).ToArray();
+                Check(!secondary.Any(item => item.Classes.Contains("filter_mode_switcher") || item.Classes.Contains("copy_branch_name")),
+                    "Secondary menus do not repeat top-level visibility or copy actions");
+                if (!branch.IsCurrent && string.IsNullOrEmpty(branch.WorktreePath))
+                {
+                    Check(menu.Items.OfType<MenuItem>().Select(item => item.Header).OfType<Control>()
+                        .SelectMany(header => header.GetVisualDescendants().OfType<Button>()).Count(button => button.Classes.Contains("checkout_submodules_shortcut")) == 1,
+                        "Each checkout row exposes exactly one combined checkout/submodule shortcut");
+                    Check(!secondary.Any(item => item.Header is string header && header.StartsWith("Checkout ") && !header.Contains("worktree")),
+                        "Ordinary checkout appears only at the top level, while worktree options stay available");
+                }
                 var preview = ((Control)copy.Header).GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("branch_name_preview"));
                 Check(preview.Text == branch.Name && Equals(ToolTip.GetTip(copy), branch.Name),
                     "Copy preview and tooltip show the exact clipboard value for " + branch.FriendlyName);
@@ -81,8 +92,9 @@ internal static partial class Program
                 topLevel.MouseMove(center);
                 PumpFor(30);
                 Check(copy.IsSelected && withRemote.Background is Avalonia.Media.ISolidColorBrush { Color: var copyBackground } &&
-                    copyBackground == Avalonia.Media.Color.Parse("#FFF7FAFC"),
-                    "Remote copy reverses to a light button on the selected dark menu row");
+                    copyBackground != Avalonia.Media.Color.Parse("#FFF7FAFC") &&
+                    ((Avalonia.Media.ISolidColorBrush)((Border)preview.Parent).Background).Color == Avalonia.Media.Color.Parse("#744DA9"),
+                    "Remote copy and preview retain related branch-colored tags on selected menu rows");
                 CheckRemoteCopyContrast(withRemote, "selected menu row");
                 topLevel.MouseDown(center, MouseButton.Left);
                 topLevel.MouseUp(center, MouseButton.Left);

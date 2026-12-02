@@ -41,7 +41,7 @@ namespace SourceGit.Views
         private ContextMenu _activeToolbarGitCommandMenu = null;
         private readonly Dictionary<Control, int> _toolbarButtonFeedbackRefCounts = [];
         private readonly Dictionary<Control, int> _toolbarGroupFeedbackRefCounts = [];
-        private readonly IDisposable[] _customActionColorBindings = new IDisposable[3];
+        private readonly IDisposable[] _customActionColorBindings = new IDisposable[5];
 
         public RepositoryToolbar()
         {
@@ -528,7 +528,8 @@ namespace SourceGit.Views
         private void RefreshCustomActionSlots()
         {
             var actions = (DataContext as ViewModels.Repository)?.GetCustomActions(Models.CustomActionScope.Repository);
-            var slots = new[] { CustomActionSlot0Button, CustomActionSlot1Button, CustomActionSlot2Button };
+            var slots = new[] { CustomActionSlot0Button, CustomActionSlot1Button, CustomActionSlot2Button, CustomActionSlot3Button, CustomActionSlot4Button };
+            AddCustomActionShortcutButton.IsVisible = ViewModels.Preferences.Instance.ToolbarCustomActionSlots < slots.Length;
             for (var i = 0; i < slots.Length; i++)
             {
                 var slot = slots[i];
@@ -546,6 +547,37 @@ namespace SourceGit.Views
                 ToolTip.SetTip(slot, action == null ? "Add a repository custom action" : action.Name);
             }
         }
+
+        private async void OnAddCustomActionShortcut(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            if (DataContext is not ViewModels.Repository repo || _isAddingCustomActionShortcut)
+                return;
+
+            _isAddingCustomActionShortcut = true;
+            var preferences = ViewModels.Preferences.Instance;
+            var previousSlots = preferences.ToolbarCustomActionSlots;
+            var actionCount = repo.GetCustomActions(Models.CustomActionScope.Repository).Count;
+            try
+            {
+                if (actionCount >= previousSlots && previousSlots < 5)
+                    preferences.ToolbarCustomActionSlots = previousSlots + 1;
+                if (actionCount <= previousSlots)
+                {
+                    await OpenCustomActionsConfigureAsync(repo, true);
+                    if (repo.GetCustomActions(Models.CustomActionScope.Repository).Count <= actionCount)
+                        preferences.ToolbarCustomActionSlots = previousSlots;
+                }
+                preferences.Save();
+            }
+            finally
+            {
+                _isAddingCustomActionShortcut = false;
+                RefreshCustomActionSlots();
+            }
+        }
+
+        private bool _isAddingCustomActionShortcut;
 
         private void OnOpenWindowsTerminal(object sender, RoutedEventArgs e)
         {

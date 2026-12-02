@@ -1,6 +1,7 @@
 using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -71,7 +72,7 @@ internal static partial class Program
         var previousIndex = workspace.ActiveIdx;
         workspace.Repositories.Clear();
         var launcher = new Launcher(null);
-        var page = new LauncherPage(new RepositoryNode { Id = path, Name = "Checkout choices" }, repo);
+        var page = new LauncherPage(new RepositoryNode { Id = path, Name = "Checkout choices", IsRepository = true }, repo);
         launcher.Pages.Add(page);
         launcher.ActivePage = page;
         launcherField.SetValue(Application.Current, launcher);
@@ -120,6 +121,52 @@ internal static partial class Program
                 Wait(InvokeTask(repo, "RefreshBranchesAsync"));
             }
             ResetToOld();
+            Wait(repo.CheckoutBranchAsync(Branch("next"), true));
+            Check(page.Popup == null && Git(path, "branch", "--show-current") == "next" &&
+                Git(modulePath, "rev-parse", "HEAD") == moduleNew && Git(leafPath, "rev-parse", "HEAD") == leafNew,
+                "One-click checkout/submodule shortcut completes both levels without a second confirmation");
+            ResetToOld();
+            var shortcutTree = new SourceGit.Views.BranchTree { DataContext = repo };
+            window.Content = shortcutTree;
+            var shortcutMenu = (ContextMenu)Invoke(shortcutTree, "CreateContextMenuForLocalBranch", repo, Branch("next"));
+            shortcutMenu.Open(shortcutTree);
+            PumpFor(100);
+            var shortcut = shortcutMenu.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("checkout_submodules_shortcut"));
+            var shortcutTop = TopLevel.GetTopLevel(shortcut);
+            var shortcutCenter = shortcut.TranslatePoint(new Point(shortcut.Bounds.Width / 2, shortcut.Bounds.Height / 2), shortcutTop).Value;
+            shortcutTop.MouseMove(shortcutCenter);
+            shortcutTop.MouseDown(shortcutCenter, Avalonia.Input.MouseButton.Left);
+            shortcutTop.MouseUp(shortcutCenter, Avalonia.Input.MouseButton.Left);
+            WaitUntil(() => Git(path, "branch", "--show-current") == "next" && page.Popup == null,
+                "Combined context-menu shortcut did not complete");
+            Check(!shortcutMenu.IsOpen && Git(modulePath, "rev-parse", "HEAD") == moduleNew &&
+                Git(leafPath, "rev-parse", "HEAD") == leafNew,
+                "Actual context-menu click runs only the combined action and closes the menu");
+            window.Content = view;
+            ResetToOld();
+            Git(path, "update-ref", "refs/remotes/origin/shortcut-remote", parentNew);
+            Wait(InvokeTask(repo, "RefreshBranchesAsync"));
+            repo.UIStates.CheckoutBranchOnCreateBranch = false;
+            Wait(repo.CheckoutBranchAsync(repo.Branches.Single(b => b.FullName == "refs/remotes/origin/shortcut-remote"), true));
+            Check(page.Popup == null && Git(path, "branch", "--show-current") == "shortcut-remote" &&
+                !repo.UIStates.CheckoutBranchOnCreateBranch && Git(leafPath, "rev-parse", "HEAD") == leafNew,
+                "Remote shortcut creates and checks out its tracking branch without changing the saved create-only preference");
+            var currentWorktree = new SourceGit.ViewModels.Worktree(new DirectoryInfo(path), new SourceGit.Models.Worktree { FullPath = path }, true, false);
+            repo.Worktrees.Add(currentWorktree);
+            var previousLog = repo.Logs[0];
+            Wait(repo.CheckoutBranchAsync(repo.Branches.Single(b => b.FullName == "refs/remotes/origin/shortcut-remote"), true));
+            Check(page.Popup == null && repo.Logs[0] != previousLog && repo.Logs[0].Content.Contains("submodule update"),
+                "A remote alias of the already-current branch still updates submodules in a multi-worktree repository");
+            repo.Worktrees.Remove(currentWorktree);
+            ResetToOld();
+            File.WriteAllText(Path.Combine(path, "parent.txt"), "unsaved shortcut work");
+            Wait(repo.CheckoutBranchAsync(Branch("next"), true));
+            Check(page.Popup is Checkout { InProgress: false } && Git(path, "branch", "--show-current") == "main" &&
+                File.ReadAllText(Path.Combine(path, "parent.txt")) == "unsaved shortcut work",
+                "One-click shortcut retains the choices dialog when fresh Git status detects local edits");
+            page.CancelPopup();
+            Git(path, "restore", "parent.txt");
+            ResetToOld();
             Wait(repo.CheckoutBranchAsync(Branch("next")));
             FindPopupButton("CheckoutWithSubmodulesButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             WaitUntil(() => page.Popup == null, "Checkout + Update Submodules did not finish");
@@ -127,6 +174,41 @@ internal static partial class Program
                 "Combined checkout updates both levels to the pinned commits without another confirmation");
             Check(repo.Logs[0].IsSuccessful && repo.Logs[0].Content.Contains("--init --recursive --jobs=1") && !repo.Logs[0].Content.Contains("--remote"),
                 "Combined checkout initializes recursively and does not advance to remote tips");
+
+            var moduleRepo = Open(modulePath);
+            var leafRepo = Open(leafPath);
+            var unrelatedPath = Path.Combine(path, ".git", "unrelated");
+            Directory.CreateDirectory(unrelatedPath);
+            Git(unrelatedPath, "init", "-b", "main");
+            var unrelatedRepo = Open(unrelatedPath);
+            var modulePage = new LauncherPage(new RepositoryNode { Id = modulePath, IsRepository = true, Bookmark = 1 }, moduleRepo);
+            var leafPage = new LauncherPage(new RepositoryNode { Id = leafPath, IsRepository = true, Bookmark = 2 }, leafRepo);
+            var unrelatedPage = new LauncherPage(new RepositoryNode { Id = unrelatedPath, IsRepository = true, Bookmark = 1 }, unrelatedRepo);
+            launcher.Pages.AddRange([modulePage, leafPage, unrelatedPage]);
+            try
+            {
+                Wait(launcher.SetRepositoryHighlightAsync(page.Node, 4));
+                Check(page.Node.Bookmark == 4 && modulePage.Node.Bookmark == 4 && leafPage.Node.Bookmark == 4 && unrelatedPage.Node.Bookmark == 1,
+                    "Super-project highlight reaches nested submodule tabs but excludes unrelated nested repositories");
+                Wait(new EditRepositoryNode(page.Node) { Bookmark = 6 }.Sure());
+                Check(modulePage.Node.Bookmark == 6 && leafPage.Node.Bookmark == 6,
+                    "Editing the repository highlight uses the same submodule propagation as the tab palette");
+                leafPage.Node.Bookmark = 1;
+                var open = typeof(Launcher).GetMethods(BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Single(method => method.Name == "OpenRepositoryInTabAsync" && method.GetParameters().Length == 4);
+                Wait((Task)open.Invoke(launcher, [leafPage.Node, null, leafNew, modulePage]));
+                Check(leafPage.Node.Bookmark == 6, "Reopening an existing submodule tab inherits its super-project highlight");
+                launcher.ActivePage = page;
+            }
+            finally
+            {
+                launcher.Pages.Remove(modulePage);
+                launcher.Pages.Remove(leafPage);
+                launcher.Pages.Remove(unrelatedPage);
+                moduleRepo.Close();
+                leafRepo.Close();
+                unrelatedRepo.Close();
+            }
 
             foreach (var kind in new[] { "remote", "fast-forward", "commit" })
             foreach (var update in new[] { false, true })

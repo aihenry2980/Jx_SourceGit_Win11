@@ -273,6 +273,13 @@ internal static partial class Program
             return;
         }
 
+        if (args is ["--productivity-refinements"])
+        {
+            TestProductivityRefinements();
+            Console.WriteLine($"PASS: {_checks} productivity checks. Isolated data and previews: {_root}");
+            return;
+        }
+
         if (args is ["--focus-merge"])
         {
             TestFocusBranchMergeIntegration();
@@ -335,6 +342,7 @@ internal static partial class Program
         TestVisibilityExclusions();
         TestVisibilityIncludes();
         TestBranchMenus();
+        TestProductivityRefinements();
         TestLauncherTitleIntegration();
         Console.WriteLine($"PASS: {_checks} checks. Isolated data and preview: {_root}");
     }

@@ -707,6 +707,13 @@
         <Button x:Name="CustomActionSlot0Button" Classes="icon_button toolbar_button" Width="80" Margin="4,0,0,0" Click="ExecuteToolbarCustomAction" Tag="0"/>
         <Button x:Name="CustomActionSlot1Button" Classes="icon_button toolbar_button" Width="80" Margin="4,0,0,0" Click="ExecuteToolbarCustomAction" Tag="1" IsVisible="False"/>
         <Button x:Name="CustomActionSlot2Button" Classes="icon_button toolbar_button" Width="80" Margin="4,0,0,0" Click="ExecuteToolbarCustomAction" Tag="2" IsVisible="False"/>
+        <Button x:Name="CustomActionSlot3Button" Classes="icon_button toolbar_button" Width="80" Margin="4,0,0,0" Click="ExecuteToolbarCustomAction" IsVisible="False"/>
+        <Button x:Name="CustomActionSlot4Button" Classes="icon_button toolbar_button" Width="80" Margin="4,0,0,0" Click="ExecuteToolbarCustomAction" IsVisible="False"/>
+        <Button x:Name="AddCustomActionShortcutButton" Classes="icon_button toolbar_aux" Width="28" Height="36" Margin="4,0,0,0"
+                VerticalAlignment="Center" Click="OnAddCustomActionShortcut" ToolTip.Tip="Add a custom action shortcut (up to 5)"
+                AutomationProperties.Name="Add a custom action shortcut">
+          <Path Width="14" Height="14" Data="{StaticResource Icons.Plus}" Fill="{DynamicResource Brush.Accent}"/>
+        </Button>
       </StackPanel>
 
       <Button Classes="icon_button toolbar_button" Width="56" Margin="8,0,0,0" Click="Cleanup" IsVisible="False">

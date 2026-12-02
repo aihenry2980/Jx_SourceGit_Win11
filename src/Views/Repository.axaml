@@ -197,11 +197,11 @@
     <!-- Left Panel -->
     <Grid Grid.Column="0" RowDefinitions="Auto,*">
       <!-- Page Switcher for Left Contents (Dashboard or CommitSearch) -->
-      <StackPanel Grid.Row="0" Margin="8,6,0,6" Height="24" HorizontalAlignment="Left" Orientation="Horizontal">
-        <ToggleButton Classes="icon_button"
+      <Grid Grid.Row="0" Margin="8,6,4,6" Height="28" ColumnDefinitions="Auto,Auto,Auto,0.9*,1.1*" ColumnSpacing="4">
+        <ToggleButton Grid.Column="0" Classes="icon_button"
                       Width="24"
                       Height="24"
-                      Margin="0,0,8,0"
+                      Margin="0"
                       IsChecked="{Binding IsLeftSidebarCompact, Mode=TwoWay}"
                       ToolTip.Tip="Collapse the left sidebar into icon-only mode for smaller displays">
           <Grid>
@@ -222,8 +222,8 @@
           </Grid>
         </ToggleButton>
 
-        <RadioButton Classes="switch_button"
-                     Width="48"
+        <RadioButton Grid.Column="1" Classes="switch_button"
+                     Width="28" IsVisible="{Binding !IsLeftSidebarCompact}"
                      GroupName="SearchGroup"
                      IsChecked="{Binding !IsSearchingCommits, Mode=OneWay}">
           <ToolTip.Tip>
@@ -236,8 +236,8 @@
           <Path Width="12" Height="12" Stretch="Fill" HorizontalAlignment="Center" Data="{StaticResource Icons.Home}"/>
         </RadioButton>
 
-        <RadioButton Classes="switch_button"
-                     Width="48"
+        <RadioButton Grid.Column="2" Classes="switch_button"
+                     Width="28" IsVisible="{Binding !IsLeftSidebarCompact}"
                      GroupName="SearchGroup"
                      IsChecked="{Binding IsSearchingCommits, Mode=TwoWay}">
           <ToolTip.Tip>
@@ -250,11 +250,11 @@
           <Path Width="12" Height="12" Stretch="Fill" HorizontalAlignment="Center" Data="{StaticResource Icons.Search}"/>
         </RadioButton>
 
-        <Border x:Name="MachineIdentityTag" Height="24"
-                MinWidth="64"
-                MaxWidth="170"
-                Margin="8,0,0,0"
-                Padding="10,0"
+        <Border x:Name="MachineIdentityTag" Grid.Column="3" Height="26"
+                MinWidth="32"
+                Margin="0"
+                Padding="6,0"
+                DoubleTapped="OnMachineIdentityDoubleTapped"
                 VerticalAlignment="Center"
                 Background="{Binding Source={x:Static vm:Preferences.Instance}, Path=MachineTagBackgroundBrush}"
                 BorderBrush="{DynamicResource Brush.Border0}"
@@ -269,7 +269,26 @@
                      TextAlignment="Center"
                      TextTrimming="CharacterEllipsis"/>
         </Border>
-      </StackPanel>
+        <TextBox x:Name="SidebarFilterInput" Grid.Column="4" Height="26"
+                 Padding="4,0" CornerRadius="4" BorderThickness="1"
+                 BorderBrush="{DynamicResource Brush.Border2}"
+                 Watermark="{DynamicResource Text.Repository.Filter}"
+                 ToolTip.Tip="{DynamicResource Text.Repository.Filter}"
+                 Text="{Binding Filter, Mode=TwoWay}"
+                 VerticalContentAlignment="Center"
+                 IsVisible="{Binding !IsLeftSidebarCompact}">
+          <TextBox.InnerLeftContent>
+            <Path Width="12" Height="12" Margin="4,0,2,0" Fill="{DynamicResource Brush.FG2}" Data="{StaticResource Icons.Search}"/>
+          </TextBox.InnerLeftContent>
+          <TextBox.InnerRightContent>
+            <Button Classes="icon_button" Focusable="False" Width="16" Margin="0,0,2,0"
+                    Command="{Binding ClearFilter}"
+                    IsVisible="{Binding Filter, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+              <Path Width="10" Height="10" Fill="{DynamicResource Brush.FG1}" Data="{StaticResource Icons.Clear}"/>
+            </Button>
+          </TextBox.InnerRightContent>
+        </TextBox>
+      </Grid>
 
       <!-- Dashboard -->
       <ScrollViewer x:Name="DashboardScrollViewer"
@@ -532,40 +551,6 @@
           </Border>
         </Border>
 
-        <!-- Filter Branches/Tags/Submodules -->
-        <TextBox Grid.Row="1"
-                 Height="26"
-                 Margin="8,6,4,0"
-                 BorderThickness="1"
-                 CornerRadius="4"
-                 BorderBrush="{DynamicResource Brush.Border2}"
-                 Watermark="{DynamicResource Text.Repository.Filter}"
-                 Text="{Binding Filter, Mode=TwoWay}"
-                 VerticalContentAlignment="Center"
-                 IsVisible="{Binding !IsLeftSidebarCompact}">
-          <TextBox.InnerLeftContent>
-            <Path Width="14" Height="14"
-                  Margin="6,0,0,0"
-                  Fill="{DynamicResource Brush.FG2}"
-                  Data="{StaticResource Icons.Search}"/>
-          </TextBox.InnerLeftContent>
-
-          <TextBox.InnerRightContent>
-            <Button Classes="icon_button"
-                    Focusable="False"
-                    Width="16"
-                    Margin="0,0,6,0"
-                    Command="{Binding ClearFilter}"
-                    IsVisible="{Binding Filter, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                    HorizontalAlignment="Right">
-              <Path Width="14" Height="14"
-                    Margin="0,1,0,0"
-                    Fill="{DynamicResource Brush.FG1}"
-                    Data="{StaticResource Icons.Clear}"/>
-            </Button>
-          </TextBox.InnerRightContent>
-        </TextBox>
-
         <Grid Grid.Row="2" x:Name="BranchFilterHeader"
               ColumnDefinitions="*,Auto"
               Margin="8,6,4,0"
@@ -599,7 +584,7 @@
                     ToolTip.Tip="{DynamicResource Text.Repository.BranchesVisibility.ApplyFilter}"
                     AutomationProperties.Name="{DynamicResource Text.Repository.BranchesVisibility.ApplyFilter}"
                     Click="OnApplyPresetBranchFilter">
-              <TextBlock FontSize="11" Text="{DynamicResource Text.Repository.BranchesVisibility.ApplyFilter}"/>
+              <TextBlock FontSize="14" FontWeight="SemiBold" Text="Apply"/>
             </Button>
             <Button x:Name="ResetPresetBranchFilterButton"
                     Classes="icon_button sidebar_action"

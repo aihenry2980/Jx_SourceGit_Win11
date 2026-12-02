@@ -48,21 +48,15 @@ namespace SourceGit.ViewModels
                 Bookmarks.Add(i);
         }
 
-        public override Task<bool> Sure()
+        public override async Task<bool> Sure()
         {
             bool needSort = _node.Name != _name;
             _node.Name = _name;
-            _node.Bookmark = _bookmark;
-
             var launcher = App.GetLauncher();
-            if (launcher != null)
-            {
-                foreach (var page in launcher.Pages)
-                {
-                    if (page.Data is Repository repo && page.Node.Id.Equals(_node.Id, StringComparison.Ordinal))
-                        repo.NotifyAccentColorChanged();
-                }
-            }
+            if (launcher != null && _node.IsRepository)
+                await launcher.SetRepositoryHighlightAsync(_node, _bookmark);
+            else
+                _node.Bookmark = _bookmark;
 
             if (needSort)
             {
@@ -70,7 +64,7 @@ namespace SourceGit.ViewModels
                 Welcome.Instance.Refresh();
             }
 
-            return Task.FromResult(true);
+            return true;
         }
 
         private RepositoryNode _node = null;

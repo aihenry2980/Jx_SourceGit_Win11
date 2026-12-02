@@ -166,12 +166,12 @@ internal static partial class Program
             prefs.ToolbarCustomActionSlots = 1;
             window.Show();
             WaitUntil(() => repo.Histories.Commits.Count == 12, "Daily history did not load");
-            var slots = Enumerable.Range(0, 3).Select(i => toolbar.FindControl<Button>($"CustomActionSlot{i}Button")).ToArray();
+            var slots = Enumerable.Range(0, 5).Select(i => toolbar.FindControl<Button>($"CustomActionSlot{i}Button")).ToArray();
             Check(slots.Count(b => b.IsVisible) == 1 && slots[0].Tag == null, "New toolbars show just one Add action position by default");
             var defaults = new Prefs { ToolbarCustomActionSlots = 0 };
             Check(defaults.ToolbarCustomActionSlots == 1, "Action slot preference clamps to one at minimum");
             defaults.ToolbarCustomActionSlots = 10;
-            Check(defaults.ToolbarCustomActionSlots == 3, "Action slot preference clamps to three at maximum");
+            Check(defaults.ToolbarCustomActionSlots == 5, "Action slot preference clamps to five at maximum");
             foreach (var (name, width) in new[] { ("FetchButton", 56.0), ("FetchWithSubmodulesButton", 94),
                 ("PullWithSubmodulesButton", 82), ("UpdateSubmodulesRecursivelyButton", 100), ("CustomActionSlot0Button", 80) })
                 Check(Math.Abs(toolbar.FindControl<Button>(name).Width - width * 1.1) < 0.01, "Toolbar click target is 1.1x wider: " + name);
@@ -194,7 +194,7 @@ internal static partial class Program
                 foreach (var width in new[] { 1920, 1440, 1024, 920 })
                 {
                     window.Width = width;
-                    foreach (var count in new[] { 1, 3 })
+                    foreach (var count in new[] { 1, 3, 5 })
                     {
                         prefs.ToolbarCustomActionSlots = count;
                         PumpFor(80);

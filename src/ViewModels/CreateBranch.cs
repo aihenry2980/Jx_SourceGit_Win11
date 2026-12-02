@@ -35,9 +35,11 @@ namespace SourceGit.ViewModels
 
         public bool CheckoutAfterCreated
         {
-            get => _repo.UIStates.CheckoutBranchOnCreateBranch;
+            get => _forceCheckout || _repo.UIStates.CheckoutBranchOnCreateBranch;
             set
             {
+                if (_forceCheckout)
+                    return;
                 if (_repo.UIStates.CheckoutBranchOnCreateBranch != value)
                 {
                     _repo.UIStates.CheckoutBranchOnCreateBranch = value;
@@ -70,9 +72,10 @@ namespace SourceGit.ViewModels
             }
         }
 
-        public CreateBranch(Repository repo, Models.Branch branch) : base(repo)
+        public CreateBranch(Repository repo, Models.Branch branch, bool forceCheckout = false) : base(repo)
         {
             _repo = repo;
+            _forceCheckout = forceCheckout;
             _baseOnRevision = branch.Head;
             _committerDate = branch.CommitterDate;
             _head = branch.Head;
@@ -115,6 +118,8 @@ namespace SourceGit.ViewModels
                 Models.DealWithLocalChanges.DoNothing;
             UpdateOverrideTip();
         }
+
+        private readonly bool _forceCheckout;
 
         public static ValidationResult ValidateBranchName(string name, ValidationContext ctx)
         {

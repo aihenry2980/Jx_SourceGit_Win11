@@ -886,6 +886,7 @@ namespace SourceGit.Views
                 checkout.Header = App.Text(hasNoWorktree ? "BranchCM.Checkout" : "BranchCM.SwitchToWorktree", branch.Name);
                 checkout.Icon = App.CreateMenuIcon("Icons.Check");
                 checkout.IsEnabled = !repo.IsBare || !hasNoWorktree;
+                checkout.AddCheckoutSubmoduleShortcut(repo, branch);
                 checkout.Click += async (_, e) =>
                 {
                     await repo.CheckoutBranchAsync(branch);
@@ -1354,6 +1355,7 @@ namespace SourceGit.Views
             checkout.Header = App.Text("BranchCM.Checkout", name);
             checkout.Icon = App.CreateMenuIcon("Icons.Check");
             checkout.IsEnabled = !repo.IsBare;
+            checkout.AddCheckoutSubmoduleShortcut(repo, branch);
             checkout.Click += async (_, e) =>
             {
                 await repo.CheckoutBranchAsync(branch);

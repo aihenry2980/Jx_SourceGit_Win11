@@ -63,8 +63,15 @@ namespace SourceGit.Views
             return null;
         }
 
-        public static MenuItem CreateCopyBranchNameMenuItem(this Control control, Models.Branch branch)
+        public static MenuItem CreateCopyBranchNameMenuItem(this Control control, Models.Branch branch, uint branchColor = 0)
         {
+            if (branchColor == 0 && control.DataContext is ViewModels.Repository repository)
+                branchColor = repository.GetEffectiveBranchDisplayColor(branch);
+            if (branchColor == 0)
+                branchColor = 0xFF287B58;
+            var color = Color.FromUInt32(branchColor);
+            var prefixColor = Color.FromRgb((byte)(color.R + (255 - color.R) * 0.22),
+                (byte)(color.G + (255 - color.G) * 0.22), (byte)(color.B + (255 - color.B) * 0.22));
             var name = branch.Name;
             var copy = new MenuItem
             {
@@ -80,7 +87,7 @@ namespace SourceGit.Views
                 MaxWidth = 360,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 FontFamily = control.FindResource("Fonts.Monospace") as FontFamily ?? FontFamily.Default,
-                Foreground = control.FindResource("Brush.FG1") as IBrush,
+                Foreground = Converters.CommitConverters.GetAccentForeground(branchColor),
             };
             var prefix = branch.IsLocal ? "origin/" : branch.Remote + "/";
             var prefixedName = prefix + name;
@@ -91,6 +98,9 @@ namespace SourceGit.Views
                 MaxWidth = 180,
                 Height = 24,
                 Padding = new Thickness(4, 2),
+                Background = new SolidColorBrush(prefixColor),
+                Foreground = Converters.CommitConverters.GetAccentForeground(prefixColor.ToUInt32()),
+                BorderBrush = new SolidColorBrush(color),
                 Content = new StackPanel
                 {
                     Orientation = Avalonia.Layout.Orientation.Horizontal,
@@ -123,8 +133,8 @@ namespace SourceGit.Views
                 Padding = new Thickness(6, 1),
                 CornerRadius = new CornerRadius(3),
                 BorderThickness = new Thickness(1),
-                BorderBrush = control.FindResource("Brush.Border2") as IBrush,
-                Background = control.FindResource("Brush.ToolBar") as IBrush,
+                BorderBrush = new SolidColorBrush(color),
+                Background = new SolidColorBrush(color),
                 Child = preview,
             };
             Grid.SetColumn(previewFrame, 1);
@@ -148,6 +158,39 @@ namespace SourceGit.Views
                 e.Handled = true;
             };
             return copy;
+        }
+
+        public static void AddCheckoutSubmoduleShortcut(this MenuItem checkout, ViewModels.Repository repository, Models.Branch branch)
+        {
+            var local = branch.IsLocal ? branch : repository.Branches.Find(candidate => candidate.IsLocal &&
+                candidate.Upstream == branch.FullName && candidate.Ahead.Count == 0);
+            if (repository.IsBare || local is { IsCurrent: false, WorktreePath.Length: > 0 })
+                return;
+
+            var shortcut = new Button
+            {
+                Classes = { "flat", "checkout_submodules_shortcut" },
+                Content = "Checkout & SubUpdt",
+                Padding = new Thickness(6, 2),
+                FontSize = 12,
+                MinHeight = 26,
+            };
+            ToolTip.SetTip(shortcut, "Checkout this branch and update its submodules recursively");
+            AutomationProperties.SetName(shortcut, "Checkout and update submodules");
+            shortcut.Click += async (_, e) =>
+            {
+                e.Handled = true;
+                checkout.GetLogicalAncestors().OfType<ContextMenu>().FirstOrDefault()?.Close();
+                await repository.CheckoutBranchAsync(branch, true);
+            };
+            var original = checkout.Header;
+            checkout.Header = null;
+            var label = original as Control ?? new TextBlock { Text = original?.ToString(), Classes = { "menu_action_text" } };
+            var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
+            header.Children.Add(label);
+            Grid.SetColumn(shortcut, 1);
+            header.Children.Add(shortcut);
+            checkout.Header = header;
         }
 
         public static Control CreateDeleteBranchHeader(Models.Branch branch, Control branchLabel = null)

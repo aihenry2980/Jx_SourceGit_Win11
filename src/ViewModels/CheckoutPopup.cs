@@ -5,7 +5,8 @@ namespace SourceGit.ViewModels
     public abstract class CheckoutPopup : Popup
     {
         public override bool ShowCheckoutActions => true;
-        public override bool ShowCheckoutSubmoduleAction => ShowCheckoutActions && _repository.MayHaveSubmodules();
+        public override bool ShowCheckoutSubmoduleAction => ShowCheckoutActions && (UpdateSubmodulesRequested || _repository.MayHaveSubmodules());
+        public bool UpdateSubmodulesRequested { get; set; }
         public override double PopupWidth => 640;
 
         protected CheckoutPopup(Repository repository)

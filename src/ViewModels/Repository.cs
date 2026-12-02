@@ -1125,7 +1125,7 @@ namespace SourceGit.ViewModels
                 }
 
                 if (!string.IsNullOrEmpty(_filter) &&
-                    !branch.FullName.Contains(_filter, StringComparison.OrdinalIgnoreCase))
+                    Models.BranchNameMatcher.Rank(branch.FullName, _filter) < 0)
                     continue;
 
                 nodes.Add(BranchTreeNode.Create(
@@ -3860,12 +3860,12 @@ namespace SourceGit.ViewModels
                 ShowPopup(new CreateBranch(this, _currentBranch));
         }
 
-        public async Task CheckoutBranchAsync(Models.Branch branch)
+        public async Task CheckoutBranchAsync(Models.Branch branch, bool updateSubmodules = false)
         {
             if (branch.IsLocal)
             {
                 var worktree = _worktrees.Find(x => x.IsAttachedTo(branch));
-                if (worktree != null)
+                if (worktree != null && !(updateSubmodules && worktree.IsCurrent))
                 {
                     OpenWorktree(worktree);
                     return;
@@ -3880,7 +3880,7 @@ namespace SourceGit.ViewModels
 
             if (branch.IsLocal)
             {
-                ShowPopup(new Checkout(this, branch));
+                await OpenCheckoutAsync(new Checkout(this, branch), updateSubmodules);
             }
             else
             {
@@ -3892,15 +3892,30 @@ namespace SourceGit.ViewModels
                         b.Ahead.Count == 0)
                     {
                         if (b.Behind.Count > 0)
-                            ShowPopup(new CheckoutAndFastForward(this, b, branch));
-                        else if (!b.IsCurrent)
-                            await CheckoutBranchAsync(b);
+                            await OpenCheckoutAsync(new CheckoutAndFastForward(this, b, branch), updateSubmodules);
+                        else if (!b.IsCurrent || updateSubmodules)
+                            await CheckoutBranchAsync(b, updateSubmodules);
 
                         return;
                     }
                 }
 
-                ShowPopup(new CreateBranch(this, branch));
+                var create = new CreateBranch(this, branch, updateSubmodules);
+                await OpenCheckoutAsync(create, updateSubmodules);
+            }
+        }
+
+        private async Task OpenCheckoutAsync(CheckoutPopup popup, bool updateSubmodules)
+        {
+            popup.UpdateSubmodulesRequested = updateSubmodules;
+            ShowPopup(popup);
+            // A shortcut must not silently stash/discard local edits or bypass branch validation.
+            if (updateSubmodules)
+            {
+                var page = GetOwnerPage();
+                var changes = await new Commands.CountLocalChanges(FullPath, true).GetResultAsync();
+                if (page?.Popup == popup && changes == 0 && popup.Check())
+                    await page.ProcessPopupAsync(true);
             }
         }
 
@@ -5074,7 +5089,7 @@ namespace SourceGit.ViewModels
                     !presetBranchFilter.ShouldShow(branch))
                     continue;
 
-                if (!string.IsNullOrEmpty(_filter) && !branch.FullName.Contains(_filter, StringComparison.OrdinalIgnoreCase))
+                if (!string.IsNullOrEmpty(_filter) && Models.BranchNameMatcher.Rank(branch.FullName, _filter) < 0)
                     continue;
 
                 visibles.Add(branch);
@@ -5132,7 +5147,7 @@ namespace SourceGit.ViewModels
             {
                 foreach (var t in _tags)
                 {
-                    if (t.Name.Contains(_filter, StringComparison.OrdinalIgnoreCase))
+                    if (Models.BranchNameMatcher.Rank(t.Name, _filter) >= 0)
                         visible.Add(t);
                 }
             }
@@ -5167,7 +5182,7 @@ namespace SourceGit.ViewModels
             {
                 foreach (var s in _submodules)
                 {
-                    if (s.Path.Contains(_filter, StringComparison.OrdinalIgnoreCase))
+                    if (Models.BranchNameMatcher.Rank(s.Path, _filter) >= 0)
                         visible.Add(s);
                 }
             }

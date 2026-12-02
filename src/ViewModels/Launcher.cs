@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 
 using Avalonia.Collections;
@@ -12,6 +13,53 @@ namespace SourceGit.ViewModels
 {
     public class Launcher : ObservableObject
     {
+        public async Task SetRepositoryHighlightAsync(RepositoryNode node, int bookmark)
+        {
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            var root = Path.GetFullPath(node.Id).TrimEnd('/', '\\');
+            node.Bookmark = bookmark;
+            var pages = Pages.Where(page => page.Data is Repository).ToArray();
+            foreach (var page in pages)
+            {
+                if (page.Node.Id.Equals(node.Id, comparison))
+                {
+                    page.Node.Bookmark = bookmark;
+                    var repository = (Repository)page.Data;
+                    repository.NotifyAccentColorChanged();
+                    if (page.Node.IsUnmanaged)
+                        page.Node.SaveMinimalInfo(repository.GitDir);
+                }
+            }
+
+            foreach (var page in pages)
+            {
+                var path = Path.GetFullPath(page.Node.Id).TrimEnd('/', '\\');
+                if (!path.StartsWith(root + Path.DirectorySeparatorChar, comparison))
+                    continue;
+
+                // Only propagate through Git's actual super-project chain, not arbitrary nested repositories.
+                var visited = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+                while (visited.Add(path))
+                {
+                    var parent = await new Commands.QuerySuperProjectRootPath(path).GetResultAsync();
+                    if (string.IsNullOrWhiteSpace(parent) || node.Bookmark != bookmark)
+                        break;
+                    path = Path.GetFullPath(parent).TrimEnd('/', '\\');
+                    if (!path.Equals(root, comparison))
+                        continue;
+                    if (Pages.Contains(page) && page.Data is Repository repository)
+                    {
+                        page.Node.Bookmark = bookmark;
+                        repository.NotifyAccentColorChanged();
+                        if (page.Node.IsUnmanaged)
+                            page.Node.SaveMinimalInfo(repository.GitDir);
+                    }
+                    break;
+                }
+            }
+            Preferences.Instance.Save();
+        }
+
         public AvaloniaList<LauncherPage> Pages
         {
             get;
@@ -431,7 +479,11 @@ namespace SourceGit.ViewModels
                 if (one.Node.Id == node.Id)
                 {
                     if (!string.IsNullOrWhiteSpace(superProjectSubmoduleSHA) && one.Data is Repository existed)
+                    {
                         existed.UpdateSuperProjectSubmoduleSHA(superProjectSubmoduleSHA);
+                        if (insertAfter != null)
+                            await SetRepositoryHighlightAsync(one.Node, insertAfter.Node.Bookmark);
+                    }
 
                     ActivePage = one;
                     return;
@@ -464,6 +516,9 @@ namespace SourceGit.ViewModels
 
             if (node.IsUnmanaged)
                 node.LoadMinimalInfo(gitDir);
+
+            if (!string.IsNullOrWhiteSpace(superProjectSubmoduleSHA) && insertAfter != null)
+                node.Bookmark = insertAfter.Node.Bookmark;
 
             var repo = new Repository(isBare, node.Id, gitDir, superProjectSubmoduleSHA);
             repo.Open();
