@@ -15,6 +15,11 @@ namespace SourceGit.Commands
 
         public async Task<int> GetResultAsync()
         {
+            return await TryGetResultAsync().ConfigureAwait(false) ?? 0;
+        }
+
+        public async Task<int?> TryGetResultAsync()
+        {
             var rs = await ReadToEndAsync().ConfigureAwait(false);
             if (rs.IsSuccess)
             {
@@ -22,7 +27,7 @@ namespace SourceGit.Commands
                 return lines.Length;
             }
 
-            return 0;
+            return null;
         }
     }
 }

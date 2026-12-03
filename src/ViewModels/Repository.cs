@@ -3908,15 +3908,25 @@ namespace SourceGit.ViewModels
         private async Task OpenCheckoutAsync(CheckoutPopup popup, bool updateSubmodules)
         {
             popup.UpdateSubmodulesRequested = updateSubmodules;
-            ShowPopup(popup);
-            // A shortcut must not silently stash/discard local edits or bypass branch validation.
-            if (updateSubmodules)
+            if (!updateSubmodules)
             {
-                var page = GetOwnerPage();
-                var changes = await new Commands.CountLocalChanges(FullPath, true).GetResultAsync();
-                if (page?.Popup == popup && changes == 0 && popup.Check())
-                    await page.ProcessPopupAsync(true);
+                ShowPopup(popup);
+                return;
             }
+
+            var page = GetOwnerPage();
+            if (page == null)
+                return;
+            var previousPopup = page.Popup;
+            // Untracked files alone do not need a choice; Git still refuses to overwrite them.
+            var changes = await new Commands.CountLocalChanges(FullPath, false).TryGetResultAsync();
+            if (GetOwnerPage() != page || page.Popup != previousPopup || !CanCreatePopup())
+                return;
+
+            if (changes == 0 && popup.Check())
+                await page.StartPopupAsync(popup, true);
+            else
+                ShowPopup(popup);
         }
 
         public async Task CheckoutTagAsync(Models.Tag tag)

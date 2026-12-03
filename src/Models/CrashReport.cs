@@ -19,10 +19,9 @@ namespace SourceGit.Models
             string.IsNullOrWhiteSpace(cacheDirectory) ? Path.Combine(Path.GetTempPath(), "SourceGit") : cacheDirectory,
             "crashes");
 
-        public static CrashReport Save(Exception exception, string cacheDirectory, bool fatal)
+        public static CrashReport Save(Exception exception, string cacheDirectory, bool fatal, string desktopDirectory = null)
         {
             var directory = GetDirectory(cacheDirectory);
-            Directory.CreateDirectory(directory);
             var now = DateTimeOffset.UtcNow;
             var fileName = $"{now.ToString("yyyy-MM-dd_HH-mm-ss-fff", CultureInfo.InvariantCulture)}-{Guid.NewGuid():N}.log";
             var logPath = Path.Combine(directory, fileName);
@@ -43,6 +42,9 @@ namespace SourceGit.Models
                 $"Exception: {root.GetType().FullName}: {OneLine(root.Message)}; location: {location}.",
                 $"Full log: {logPath}");
             var report = new CrashReport { LogPath = logPath, Summary = summary };
+            if (fatal)
+                SaveDesktopSummary(summary, desktopDirectory);
+            Directory.CreateDirectory(directory);
             var log = new StringBuilder(summary).AppendLine().AppendLine()
                 .AppendLine($"Fatal: {fatal}")
                 .AppendLine($"Thread: {Environment.CurrentManagedThreadId}")
@@ -66,6 +68,23 @@ namespace SourceGit.Models
                 File.WriteAllText(Path.Combine(directory, "pending-crash-summary.txt"), summary, Encoding.UTF8);
             }
             return report;
+        }
+
+        private static void SaveDesktopSummary(string summary, string desktopDirectory)
+        {
+            try
+            {
+                desktopDirectory ??= Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+                if (string.IsNullOrWhiteSpace(desktopDirectory))
+                    return;
+
+                Directory.CreateDirectory(desktopDirectory);
+                File.WriteAllText(Path.Combine(desktopDirectory, "JxSourceGit-crash.txt"), summary, Encoding.UTF8);
+            }
+            catch (Exception)
+            {
+                // A missing or read-only desktop must not prevent the normal crash log from being saved.
+            }
         }
 
         public static string ReadPending(string cacheDirectory)

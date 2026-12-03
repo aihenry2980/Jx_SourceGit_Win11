@@ -85,6 +85,13 @@ internal static partial class Program
             return;
         }
 
+        if (args is ["--crash-reports"])
+        {
+            TestCrashReports();
+            Console.WriteLine($"PASS: {_checks} crash report checks. Isolated data and previews: {_root}");
+            return;
+        }
+
         if (args is ["--branch-visibility"])
         {
             TestBranchVisibility();
@@ -493,7 +500,9 @@ internal static partial class Program
         try { throw new InvalidOperationException("Simulated failure\nwith a second line"); }
         catch (Exception inner) { error = new Exception("outer exception", inner); }
         var cache = Path.Combine(_root, "crash-reports");
-        var report = CrashReport.Save(error, cache, true);
+        var desktop = Path.Combine(_root, "test-desktop");
+        var desktopReport = Path.Combine(desktop, "JxSourceGit-crash.txt");
+        var report = CrashReport.Save(error, cache, true, desktop);
         var lines = report.Summary.Split(Environment.NewLine);
         Check(lines.Length == 3 && lines[0].Contains("JxSourceGit") && lines[0].Contains("UTC"),
             "Crash hint has exactly three logical lines with version and environment");
@@ -502,10 +511,15 @@ internal static partial class Program
         Check(File.ReadAllText(report.LogPath).Contains("outer exception") &&
             File.ReadAllText(report.LogPath).Contains("with a second line"), "Full log preserves the complete exception chain");
         Check(CrashReport.ReadPending(cache) == report.Summary, "Fatal report is available on the next launch");
-        var handled = CrashReport.Save(error, cache, false);
+        Check(File.ReadAllText(desktopReport) == report.Summary, "Fatal exceptions also leave the three-line summary on the desktop");
+        var handled = CrashReport.Save(error, cache, false, desktop);
         Check(handled.LogPath != report.LogPath && CrashReport.ReadPending(cache) == report.Summary,
             "Handled exceptions get unique logs without overwriting a pending crash");
-        var newer = CrashReport.Save(error, cache, true);
+        Check(File.ReadAllText(desktopReport) == report.Summary, "Handled exceptions do not overwrite the last desktop crash hint");
+        var newer = CrashReport.Save(error, cache, true, desktop);
+        Check(Directory.GetFiles(desktop).Length == 1 && File.ReadAllText(desktopReport) == newer.Summary &&
+            File.ReadAllLines(desktopReport).Length == 3,
+            "Desktop keeps only one latest crash file, containing exactly three lines and no full stack dump");
         CrashReport.Acknowledge(cache, report.Summary);
         Check(CrashReport.ReadPending(cache) == newer.Summary, "Acknowledgement cannot remove a newer crash");
 
@@ -553,6 +567,24 @@ internal static partial class Program
                 "Blocked cache falls back to a temporary log without throwing");
         }
         finally { SourceGit.Native.OS.BasicDirectories.CacheDir = originalCache; }
+
+        var emergencyDesktop = Path.Combine(_root, "emergency-desktop");
+        try
+        {
+            CrashReport.Save(error, blockedCache, true, emergencyDesktop);
+            Check(false, "A file cannot serve as the normal crash cache directory");
+        }
+        catch (IOException)
+        {
+            Check(File.ReadAllText(Path.Combine(emergencyDesktop, "JxSourceGit-crash.txt")).Contains("InvalidOperationException"),
+                "Desktop hint is saved even when the normal cache cannot be created");
+        }
+        var blockedDesktop = Path.Combine(_root, "not-a-desktop");
+        File.WriteAllText(blockedDesktop, "file blocks desktop directory creation");
+        var withBlockedDesktop = CrashReport.Save(error, cache, true, blockedDesktop);
+        Check(File.Exists(withBlockedDesktop.LogPath) && CrashReport.ReadPending(cache) == withBlockedDesktop.Summary,
+            "An unavailable desktop does not prevent normal crash reporting or cause another exception");
+        CrashReport.Acknowledge(cache, withBlockedDesktop.Summary);
     }
 
     private static void TestNames()

@@ -99,14 +99,17 @@ namespace SourceGit.ViewModels
             return _popup is not { InProgress: true };
         }
 
-        public async Task ProcessPopupAsync(bool updateCheckoutSubmodules = false)
+        public Task ProcessPopupAsync(bool updateCheckoutSubmodules = false) => StartPopupAsync(_popup, updateCheckoutSubmodules);
+
+        public async Task StartPopupAsync(Popup popup, bool updateCheckoutSubmodules = false)
         {
-            if (_popup is { InProgress: false } dump)
+            if (popup is { InProgress: false } dump && CanCreatePopup())
             {
                 if (!dump.Check())
                     return;
 
                 dump.InProgress = true;
+                Popup = dump;
 
                 try
                 {

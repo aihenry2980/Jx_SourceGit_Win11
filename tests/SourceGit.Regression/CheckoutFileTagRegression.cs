@@ -121,6 +121,25 @@ internal static partial class Program
                 Wait(InvokeTask(repo, "RefreshBranchesAsync"));
             }
             ResetToOld();
+            var optionFlash = false;
+            void TrackPopup(object sender, System.ComponentModel.PropertyChangedEventArgs e)
+            {
+                if (e.PropertyName == nameof(LauncherPage.Popup) && page.Popup is { InProgress: false })
+                    optionFlash = true;
+            }
+            var untracked = Path.Combine(path, "untracked-notes.txt");
+            File.WriteAllText(untracked, "keep my local notes");
+            Check(Wait(new SourceGit.Commands.CountLocalChanges(path, false).TryGetResultAsync()) == 0 &&
+                Wait(new SourceGit.Commands.CountLocalChanges(path, true).TryGetResultAsync()) > 0,
+                "Tracked-change detection distinguishes an untracked-only working tree");
+            page.PropertyChanged += TrackPopup;
+            try { Wait(repo.CheckoutBranchAsync(Branch("next"), true)); }
+            finally { page.PropertyChanged -= TrackPopup; }
+            Check(!optionFlash && page.Popup == null && Git(path, "branch", "--show-current") == "next" &&
+                Git(leafPath, "rev-parse", "HEAD") == leafNew && File.ReadAllText(untracked) == "keep my local notes",
+                "Untracked-only shortcut starts in progress without showing options and preserves untracked files");
+            File.Delete(untracked);
+            ResetToOld();
             Wait(repo.CheckoutBranchAsync(Branch("next"), true));
             Check(page.Popup == null && Git(path, "branch", "--show-current") == "next" &&
                 Git(modulePath, "rev-parse", "HEAD") == moduleNew && Git(leafPath, "rev-parse", "HEAD") == leafNew,
@@ -166,6 +185,34 @@ internal static partial class Program
                 "One-click shortcut retains the choices dialog when fresh Git status detects local edits");
             page.CancelPopup();
             Git(path, "restore", "parent.txt");
+            File.WriteAllText(Path.Combine(path, "parent.txt"), "staged local work");
+            Git(path, "add", "parent.txt");
+            Wait(repo.CheckoutBranchAsync(Branch("next"), true));
+            Check(page.Popup is Checkout { InProgress: false } && Git(path, "branch", "--show-current") == "main" &&
+                Git(path, "diff", "--cached", "--", "parent.txt").Contains("staged local work"),
+                "Staged edits still require confirmation and are not discarded by quick checkout");
+            page.CancelPopup();
+            Git(path, "restore", "--staged", "parent.txt");
+            Git(path, "restore", "parent.txt");
+            var notRepository = Path.Combine(_root, "status-not-a-repository");
+            Directory.CreateDirectory(notRepository);
+            Check(Wait(new SourceGit.Commands.CountLocalChanges(notRepository, false) { RaiseError = false }.TryGetResultAsync()) == null,
+                "A failed status query reports unknown rather than incorrectly claiming the repository is clean");
+            ResetToOld();
+            Git(path, "-c", "submodule.recurse=false", "checkout", "-b", "untracked-collision", "next");
+            var collisionFile = Path.Combine(path, "target-only.txt");
+            File.WriteAllText(collisionFile, "tracked in the target branch");
+            Git(path, "add", "target-only.txt");
+            Git(path, "commit", "-m", "Add target-only file");
+            ResetToOld();
+            File.WriteAllText(collisionFile, "untracked local work must survive");
+            Wait(repo.CheckoutBranchAsync(Branch("untracked-collision"), true));
+            Check(page.Popup is Checkout { InProgress: false } && Git(path, "branch", "--show-current") == "main" &&
+                File.ReadAllText(collisionFile) == "untracked local work must survive" && repo.Logs[0].IsFailed &&
+                !repo.Logs[0].Content.Contains("submodule update"),
+                "Quick checkout never overwrites a conflicting untracked file or starts submodule updates after a failed checkout");
+            page.CancelPopup();
+            File.Delete(collisionFile);
             ResetToOld();
             Wait(repo.CheckoutBranchAsync(Branch("next")));
             FindPopupButton("CheckoutWithSubmodulesButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
