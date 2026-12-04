@@ -381,7 +381,7 @@
 
     </StackPanel>
 
-    <Border Classes="toolbar_group toolbar_feedback_group fetch_group">
+    <Border x:Name="FetchFeedbackGroup" Classes="toolbar_group toolbar_feedback_group fetch_group">
       <StackPanel x:Name="FetchToolbarGroup" Orientation="Horizontal">
         <!-- Standard SourceGit Fetch entry point -->
         <Button x:Name="FetchButton"
@@ -400,7 +400,7 @@
 
           <StackPanel Orientation="Vertical" Spacing="1" HorizontalAlignment="Center">
             <Grid Width="24" Height="24">
-              <Path Width="18" Height="18" HorizontalAlignment="Center" Fill="{DynamicResource Brush.Accent}" Data="{StaticResource Icons.Fetch}"/>
+              <Path x:Name="FetchOperationIcon" Width="18" Height="18" HorizontalAlignment="Center" Fill="{DynamicResource Brush.Accent}" Data="{StaticResource Icons.Fetch}"/>
             </Grid>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="3">
               <TextBlock Classes="toolbar_label" FontWeight="SemiBold" Text="Fetch…"/>
@@ -436,7 +436,7 @@
                     Fill="{DynamicResource Brush.Accent}"
                     Data="{StaticResource Icons.Submodule}"
                     IsVisible="{Binding IsBackgroundRecursiveFetchRunning, Converter={x:Static BoolConverters.Not}}"/>
-              <Path Classes="rotating"
+              <Path Classes="rotating persistent_busy_indicator"
                     Width="18"
                     Height="18"
                     Fill="{DynamicResource Brush.Accent}"

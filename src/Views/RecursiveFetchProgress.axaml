@@ -20,7 +20,7 @@
   </UserControl.Resources>
   <UserControl.Styles>
     <Style Selector="Border.fetch_surface">
-      <Setter Property="BorderBrush" Value="{DynamicResource Brush.PopupBorder}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
     </Style>
     <Style Selector="Border.fetch_completion">
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
@@ -50,8 +50,8 @@
   <Border x:Name="ProgressSurface" Classes="fetch_surface" Margin="8" Padding="12" CornerRadius="6"
           Classes.fetch_completion="{Binding RecursiveFetchCloseSeconds, Converter={x:Static c:IntConverters.IsGreaterThanZero}}"
           Background="{DynamicResource FetchProgress.Background}"
-          BorderThickness="1"
-          BoxShadow="0 4 16 0 #30000000">
+          BorderThickness="2"
+          BoxShadow="0 8 28 2 #90000000, 0 2 8 0 #70000000">
     <Grid RowDefinitions="Auto,40" RowSpacing="6">
       <Border x:Name="CompletionPulse" Grid.RowSpan="2" Margin="-12" CornerRadius="5"
               Background="{DynamicResource FetchProgress.PulseTint}" Opacity="0" IsHitTestVisible="False"
@@ -59,7 +59,9 @@
       <StackPanel x:Name="ProgressDetails" Spacing="6"
                   DataContext="{Binding RecursiveFetchTask}" x:DataType="vm:RepositoryBackgroundTask">
         <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Text="Fetch + Subs" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          <Border Background="{DynamicResource Brush.Accent}" CornerRadius="3" Padding="8,3" HorizontalAlignment="Left">
+            <TextBlock Text="Fetch + Subs" FontWeight="SemiBold" Foreground="{Binding Source={x:Static vm:Preferences.Instance}, Path=MainAccentColor, Converter={x:Static c:CommitConverters.UInt32ToContrastBrush}}" VerticalAlignment="Center"/>
+          </Border>
           <StackPanel Grid.Column="1" Orientation="Horizontal">
             <Button x:Name="FetchProgressLogButton" Classes="icon_button fetch_progress_action" Click="OnOpenLog"
                     ToolTip.Tip="Open fetch log" AutomationProperties.Name="Open fetch log">

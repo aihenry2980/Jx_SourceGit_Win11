@@ -726,6 +726,13 @@
   <Style Selector="Button.flat.primary ToolTip TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource Brush.FG1}"/>
   </Style>
+  <Style Selector="Button.checkout_submodules_shortcut:pointerover">
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="Button.checkout_submodules_shortcut:pointerover /template/ Border#PART_Border">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.FG1}"/>
+    <Setter Property="BoxShadow" Value="0 2 6 0 #60000000"/>
+  </Style>
 
   <Style Selector="ListBox.launcher_page_tabbar">
     <Setter Property="Background" Value="Transparent"/>
@@ -1082,7 +1089,7 @@
   </Style>
 
   <Style Selector="MenuItem.filter_mode_switcher">
-    <Setter Property="Height" Value="48"/>
+    <Setter Property="MinHeight" Value="34"/>
     <Setter Property="StaysOpenOnClick" Value="True"/>
 
     <Style Selector="^:selected">

@@ -70,6 +70,7 @@ namespace SourceGit.ViewModels
 
         public override async Task<bool> Sure()
         {
+            using var activity = _repo.TrackFetchActivity();
             using var lockWatcher = _repo.LockWatcher();
 
             var navigateToUpstreamHEAD = _repo.IsHistoriesVisible &&

@@ -287,6 +287,13 @@ internal static partial class Program
             return;
         }
 
+        if (args is ["--fetch-feedback"])
+        {
+            TestFetchFeedbackAndCompactMenus();
+            Console.WriteLine($"PASS: {_checks} fetch feedback checks. Isolated data and previews: {_root}");
+            return;
+        }
+
         if (args is ["--focus-merge"])
         {
             TestFocusBranchMergeIntegration();
@@ -350,6 +357,7 @@ internal static partial class Program
         TestVisibilityIncludes();
         TestBranchMenus();
         TestProductivityRefinements();
+        TestFetchFeedbackAndCompactMenus();
         TestLauncherTitleIntegration();
         Console.WriteLine($"PASS: {_checks} checks. Isolated data and preview: {_root}");
     }

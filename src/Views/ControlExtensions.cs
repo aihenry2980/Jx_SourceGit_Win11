@@ -169,12 +169,13 @@ namespace SourceGit.Views
 
             var shortcut = new Button
             {
-                Classes = { "flat", "checkout_submodules_shortcut" },
+                Classes = { "flat", "primary", "checkout_submodules_shortcut" },
                 Content = "Checkout & SubUpdt",
-                Padding = new Thickness(6, 2),
-                FontSize = 12,
-                MinHeight = 26,
+                Padding = new Thickness(8, 3),
+                MinHeight = 30,
             };
+            shortcut.Bind(Button.FontSizeProperty, new Avalonia.Data.Binding(nameof(ViewModels.Preferences.DefaultFontSize))
+                { Source = ViewModels.Preferences.Instance });
             ToolTip.SetTip(shortcut, "Checkout this branch and update its submodules recursively");
             AutomationProperties.SetName(shortcut, "Checkout and update submodules");
             shortcut.Click += async (_, e) =>

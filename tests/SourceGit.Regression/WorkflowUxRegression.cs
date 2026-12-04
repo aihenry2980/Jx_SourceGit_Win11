@@ -352,7 +352,7 @@ internal static partial class Program
             };
             var operation = repo.FetchAndPruneAllRepositoriesInBackgroundAsync();
             var progress = repo.BackgroundTasks.Single();
-            Check(progress.IsRunning && repo.IsBackgroundRecursiveFetchRunning, "Recursive fetch starts task strip and toolbar spinner synchronously");
+            Check(progress.IsRunning && repo.IsBackgroundRecursiveFetchRunning && repo.IsFetching, "Recursive fetch starts task strip, toolbar spinner and graph activity synchronously");
             Check(ReferenceEquals(repo.RecursiveFetchTask, progress) && repo.IsRecursiveFetchProgressVisible && progress.RepositoryPath == repo.FullPath,
                 "Recursive fetch publishes its root location and opens floating progress immediately");
             var locations = new List<string> { progress.RepositoryPath };
@@ -372,7 +372,7 @@ internal static partial class Program
                 "Recursive fetch counts top repository plus both submodules, retaining failed targets");
             Check(progress.Detail.Contains("2 succeeded") && progress.Detail.Contains("1 failed"), "Task summary distinguishes partial success");
             Check(progress.Log.Content.Split("=== Refresh history once ===").Length == 2, "Recursive fetch refreshes history once");
-            Check(repo.RecursiveFetchCloseSeconds == 3, "Real fetch completion starts the three-second auto-close countdown");
+            Check(repo.RecursiveFetchCloseSeconds == 3 && !repo.IsFetching, "Real fetch completion stops graph activity and starts the three-second auto-close countdown");
             PumpFor(3200);
             Check(!repo.IsRecursiveFetchProgressVisible, "Completed floating progress closes after three seconds while failures remain in the task strip");
             Check(closeSeconds.SequenceEqual(new[] { 3, 2, 1, 0 }) && repo.RecursiveFetchCloseSeconds == 0,
@@ -407,7 +407,7 @@ internal static partial class Program
             cancelTask.Log.Cancel();
             Wait(cancelOperation);
             Check(cancelTask.Log.IsCancellationRequested && !cancelTask.IsFailed && !cancelTask.CanCancel &&
-                !repo.IsBackgroundRecursiveFetchRunning, "Canceling real recursive fetch releases busy state and retains canceled result");
+                !repo.IsBackgroundRecursiveFetchRunning && !repo.IsFetching, "Canceling real recursive fetch releases busy state and retains canceled result");
             WaitUntil(() => repo.Submodules.Count == 2 && !repo.IsSubmodulesLoading, "Submodule tree did not settle before close test");
             repo.RefreshSubmodules(true);
             // Let Git finish while its UI callbacks stay queued, then close before they can run.

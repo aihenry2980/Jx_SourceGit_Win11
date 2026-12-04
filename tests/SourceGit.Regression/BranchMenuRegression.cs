@@ -87,6 +87,11 @@ internal static partial class Program
                     "Remote-prefixed copy label and tooltip reflect the actual remote: " + branch.FriendlyName);
                 menu.Open(histories);
                 PumpFor(50);
+                var checkoutButton = menu.GetVisualDescendants().OfType<Button>()
+                    .FirstOrDefault(button => button.Classes.Contains("checkout_submodules_shortcut"));
+                if (checkoutButton != null)
+                    Check(checkoutButton.FontSize == preview.FontSize && checkoutButton.Classes.Contains("primary"),
+                        $"Checkout/update matches branch-tag text size and uses a distinct accent button: button={checkoutButton.FontSize}, branch={preview.FontSize}");
                 var topLevel = TopLevel.GetTopLevel(withRemote);
                 var center = withRemote.TranslatePoint(new Point(withRemote.Bounds.Width / 2, withRemote.Bounds.Height / 2), topLevel).Value;
                 topLevel.MouseMove(center);

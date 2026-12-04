@@ -29,6 +29,15 @@
     </ResourceDictionary>
   </UserControl.Resources>
   <UserControl.Styles>
+    <Style Selector="Border.fetch_graph_pulse.breathing">
+      <Style.Animations>
+        <Animation Duration="0:0:1.6" IterationCount="Infinite">
+          <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0.025"/></KeyFrame>
+          <KeyFrame Cue="50%"><Setter Property="Opacity" Value="0.14"/></KeyFrame>
+          <KeyFrame Cue="100%"><Setter Property="Opacity" Value="0.025"/></KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
     <Style Selector="TextBlock.history_time">
       <Setter Property="Foreground" Value="{DynamicResource Brush.History.TimeOlder}"/>
       <Setter Property="FontWeight" Value="Normal"/>
@@ -717,6 +726,9 @@
       </Border>
 
       <v:LoadingIcon Width="48" Height="48" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsLoading}"/>
+      <Border x:Name="FetchGraphPulse" Classes="fetch_graph_pulse" IsHitTestVisible="False"
+              Background="{DynamicResource Brush.Accent}" Opacity="0"
+              IsVisible="{Binding Repository.IsFetching}" Classes.breathing="{Binding Repository.IsFetching}"/>
     </Grid>
 
     <GridSplitter x:Name="HistoryDetailsSplitter" Classes="history_details_splitter"

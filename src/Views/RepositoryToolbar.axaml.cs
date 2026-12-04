@@ -39,9 +39,11 @@ namespace SourceGit.Views
         private static readonly TimeSpan TOOLBAR_FEEDBACK_MINIMUM_DURATION = TimeSpan.FromMilliseconds(450);
 
         private ContextMenu _activeToolbarGitCommandMenu = null;
-        private readonly Dictionary<Control, int> _toolbarButtonFeedbackRefCounts = [];
-        private readonly Dictionary<Control, int> _toolbarGroupFeedbackRefCounts = [];
+        private readonly Dictionary<(ViewModels.Repository Repository, Control Visual), int> _toolbarButtonFeedbackRefCounts = [];
+        private readonly Dictionary<(ViewModels.Repository Repository, Control Visual), int> _toolbarGroupFeedbackRefCounts = [];
         private readonly IDisposable[] _customActionColorBindings = new IDisposable[5];
+        private ViewModels.Repository _feedbackRepository;
+        private bool _feedbackVisible;
 
         public RepositoryToolbar()
         {
@@ -50,7 +52,7 @@ namespace SourceGit.Views
                 if (button.Classes.Contains("toolbar_button") && button.Width > 0 && double.IsFinite(button.Width))
                     button.Width *= 1.1;
             AddHandler(PointerPressedEvent, OnToolbarButtonFeedbackPointerPressed, RoutingStrategies.Tunnel);
-            DataContextChanged += (_, _) => RefreshCustomActionSlots();
+            DataContextChanged += OnToolbarDataContextChanged;
             SizeChanged += (_, _) =>
             {
                 UpdateToolbarArrangement();
@@ -83,12 +85,16 @@ namespace SourceGit.Views
         {
             base.OnLoaded(e);
             ViewModels.Preferences.Instance.PropertyChanged += OnToolbarPreferencesChanged;
+            _feedbackVisible = true;
+            BindFeedbackRepository();
             RefreshCustomActionSlots();
         }
 
         protected override void OnUnloaded(RoutedEventArgs e)
         {
             ViewModels.Preferences.Instance.PropertyChanged -= OnToolbarPreferencesChanged;
+            _feedbackVisible = false;
+            BindFeedbackRepository();
             for (var i = 0; i < _customActionColorBindings.Length; i++)
             {
                 _customActionColorBindings[i]?.Dispose();
@@ -101,6 +107,52 @@ namespace SourceGit.Views
         {
             if (e.PropertyName == nameof(ViewModels.Preferences.ToolbarCustomActionSlots))
                 RefreshCustomActionSlots();
+        }
+
+        private void OnToolbarDataContextChanged(object sender, EventArgs e)
+        {
+            _activeToolbarGitCommandMenu?.Close();
+            BindFeedbackRepository();
+            RefreshCustomActionSlots();
+        }
+
+        private void BindFeedbackRepository()
+        {
+            if (_feedbackRepository != null)
+                _feedbackRepository.PropertyChanged -= OnRepositoryFetchActivityChanged;
+            _feedbackRepository = _feedbackVisible ? DataContext as ViewModels.Repository : null;
+            if (_feedbackRepository != null)
+                _feedbackRepository.PropertyChanged += OnRepositoryFetchActivityChanged;
+            RefreshToolbarFeedback();
+        }
+
+        private void OnRepositoryFetchActivityChanged(object sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName != nameof(ViewModels.Repository.IsFetching))
+                return;
+            if (Dispatcher.UIThread.CheckAccess())
+                RefreshToolbarFeedback();
+            else
+                Dispatcher.UIThread.Post(RefreshToolbarFeedback);
+        }
+
+        private void RefreshToolbarFeedback()
+        {
+            var owner = DataContext as ViewModels.Repository;
+            foreach (var icon in this.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>())
+            {
+                if (icon.Classes.Contains("persistent_busy_indicator"))
+                    continue;
+                var running = _toolbarButtonFeedbackRefCounts.ContainsKey((owner, icon)) ||
+                    (ReferenceEquals(icon, FetchOperationIcon) && owner?.IsRepositoryFetchRunning == true);
+                icon.Classes.Set("rotating", _feedbackVisible && running);
+            }
+            foreach (var group in this.GetVisualDescendants().OfType<Control>().Where(control => control.Classes.Contains("toolbar_feedback_group")))
+            {
+                var running = _toolbarGroupFeedbackRefCounts.ContainsKey((owner, group)) ||
+                    (ReferenceEquals(group, FetchFeedbackGroup) && owner?.IsFetching == true);
+                group.Classes.Set("busy", _feedbackVisible && running);
+            }
         }
 
         private async void OnToolbarButtonFeedbackPointerPressed(object sender, PointerPressedEventArgs e)
@@ -119,9 +171,10 @@ namespace SourceGit.Views
                 return;
 
             var group = FindToolbarFeedbackGroup(button);
-            BeginToolbarButtonFeedback(icon, group);
+            var owner = DataContext as ViewModels.Repository;
+            BeginToolbarButtonFeedback(owner, icon, group);
             await Task.Delay(TOOLBAR_FEEDBACK_MINIMUM_DURATION);
-            EndToolbarButtonFeedback(icon, group);
+            EndToolbarButtonFeedback(owner, icon, group);
         }
 
         private async Task RunToolbarButtonOperationAsync(object sender, Button fallback, Func<Task> operation)
@@ -139,7 +192,8 @@ namespace SourceGit.Views
 
             var startedAt = Stopwatch.GetTimestamp();
             var group = FindToolbarFeedbackGroup(button);
-            BeginToolbarButtonFeedback(icon, group);
+            var owner = DataContext as ViewModels.Repository;
+            BeginToolbarButtonFeedback(owner, icon, group);
             try
             {
                 await operation();
@@ -151,7 +205,7 @@ namespace SourceGit.Views
                 if (remaining > TimeSpan.Zero)
                     await Task.Delay(remaining);
 
-                EndToolbarButtonFeedback(icon, group);
+                EndToolbarButtonFeedback(owner, icon, group);
             }
         }
 
@@ -159,7 +213,7 @@ namespace SourceGit.Views
         {
             return button?.GetVisualDescendants()
                 .OfType<Avalonia.Controls.Shapes.Path>()
-                .FirstOrDefault(x => x.IsVisible);
+                .FirstOrDefault(x => x.IsVisible && !x.Classes.Contains("persistent_busy_indicator"));
         }
 
         private static Control FindToolbarFeedbackGroup(Button button)
@@ -169,67 +223,42 @@ namespace SourceGit.Views
                 .FirstOrDefault(x => x.Classes.Contains("toolbar_feedback_group"));
         }
 
-        private void BeginToolbarButtonFeedback(Control icon, Control group)
+        private void BeginToolbarButtonFeedback(ViewModels.Repository owner, Control icon, Control group)
         {
-            if (_toolbarButtonFeedbackRefCounts.TryGetValue(icon, out var count))
-            {
-                _toolbarButtonFeedbackRefCounts[icon] = count + 1;
-            }
-            else
-            {
-                _toolbarButtonFeedbackRefCounts.Add(icon, 1);
-                icon.Classes.Add("rotating");
-            }
-
-            BeginToolbarGroupFeedback(group);
+            var key = (owner, icon);
+            _toolbarButtonFeedbackRefCounts[key] = _toolbarButtonFeedbackRefCounts.GetValueOrDefault(key) + 1;
+            ChangeToolbarGroupFeedback(owner, group, 1);
+            RefreshToolbarFeedback();
         }
 
-        private void EndToolbarButtonFeedback(Control icon, Control group)
+        private void EndToolbarButtonFeedback(ViewModels.Repository owner, Control icon, Control group)
         {
-            if (!_toolbarButtonFeedbackRefCounts.TryGetValue(icon, out var count))
+            var key = (owner, icon);
+            if (!_toolbarButtonFeedbackRefCounts.TryGetValue(key, out var count))
                 return;
 
             if (count > 1)
-            {
-                _toolbarButtonFeedbackRefCounts[icon] = count - 1;
-            }
+                _toolbarButtonFeedbackRefCounts[key] = count - 1;
             else
-            {
-                _toolbarButtonFeedbackRefCounts.Remove(icon);
-                icon.Classes.Remove("rotating");
-            }
-
-            EndToolbarGroupFeedback(group);
+                _toolbarButtonFeedbackRefCounts.Remove(key);
+            ChangeToolbarGroupFeedback(owner, group, -1);
+            RefreshToolbarFeedback();
         }
 
-        private void BeginToolbarGroupFeedback(Control group)
+        private void BeginToolbarGroupFeedback(Control group) => ChangeToolbarGroupFeedback(DataContext as ViewModels.Repository, group, 1);
+        private void EndToolbarGroupFeedback(Control group) => ChangeToolbarGroupFeedback(DataContext as ViewModels.Repository, group, -1);
+
+        private void ChangeToolbarGroupFeedback(ViewModels.Repository owner, Control group, int delta)
         {
             if (group == null)
                 return;
-
-            if (_toolbarGroupFeedbackRefCounts.TryGetValue(group, out var count))
-            {
-                _toolbarGroupFeedbackRefCounts[group] = count + 1;
-                return;
-            }
-
-            _toolbarGroupFeedbackRefCounts.Add(group, 1);
-            group.Classes.Add("busy");
-        }
-
-        private void EndToolbarGroupFeedback(Control group)
-        {
-            if (group == null || !_toolbarGroupFeedbackRefCounts.TryGetValue(group, out var count))
-                return;
-
-            if (count > 1)
-            {
-                _toolbarGroupFeedbackRefCounts[group] = count - 1;
-                return;
-            }
-
-            _toolbarGroupFeedbackRefCounts.Remove(group);
-            group.Classes.Remove("busy");
+            var key = (owner, group);
+            var count = _toolbarGroupFeedbackRefCounts.GetValueOrDefault(key) + delta;
+            if (count > 0)
+                _toolbarGroupFeedbackRefCounts[key] = count;
+            else
+                _toolbarGroupFeedbackRefCounts.Remove(key);
+            RefreshToolbarFeedback();
         }
 
         private void OpenWithExternalTools(object sender, RoutedEventArgs ev)

@@ -1182,13 +1182,21 @@ namespace SourceGit.ViewModels
         public bool IsAutoFetching
         {
             get => _isAutoFetching;
-            private set => SetProperty(ref _isAutoFetching, value);
+            private set
+            {
+                if (SetProperty(ref _isAutoFetching, value))
+                    NotifyFetchActivityChanged();
+            }
         }
 
         public bool IsQuickFetching
         {
             get => _isQuickFetching;
-            private set => SetProperty(ref _isQuickFetching, value);
+            private set
+            {
+                if (SetProperty(ref _isQuickFetching, value))
+                    NotifyFetchActivityChanged();
+            }
         }
 
         public bool IsQuickPulling
@@ -1200,7 +1208,11 @@ namespace SourceGit.ViewModels
         public bool IsBackgroundRecursiveFetchRunning
         {
             get => _isBackgroundRecursiveFetchRunning;
-            private set => SetProperty(ref _isBackgroundRecursiveFetchRunning, value);
+            private set
+            {
+                if (SetProperty(ref _isBackgroundRecursiveFetchRunning, value))
+                    NotifyFetchActivityChanged();
+            }
         }
 
         public string AutoBackgroundOperationText

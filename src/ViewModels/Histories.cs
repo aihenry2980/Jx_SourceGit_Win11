@@ -13,6 +13,7 @@ namespace SourceGit.ViewModels
 {
     public class Histories : ObservableObject
     {
+        public Repository Repository => _repo;
         public SearchCommitContext SearchCommitContext => _repo.SearchCommitContext;
 
         public bool IsSearchingCommits
