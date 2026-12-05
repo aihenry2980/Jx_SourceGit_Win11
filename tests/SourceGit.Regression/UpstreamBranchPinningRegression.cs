@@ -12,6 +12,7 @@ internal static partial class Program
 {
     private static void TestUpstreamBranchPinningMerge()
     {
+        TestSelectionAfterStagingLastChange();
         TestSafeGraphPenRendering();
         var path = NewRepository("upstream pinned branches");
         Git(path, "commit", "--allow-empty", "-m", "Initial");
@@ -26,6 +27,25 @@ internal static partial class Program
             repo.TogglePinBranch(alpha);
             Check(repo.HasPinnedBranches && repo.IsPinnedBranchGroupExpanded && repo.PinnedBranchTrees.Single().Backend == alpha,
                 "Pinning a local branch opens a flat pinned group without changing its branch identity");
+            var branches = repo.Branches.ToList();
+            try
+            {
+                repo.Branches.Clear();
+                Invoke(repo, "RebuildPinnedBranchTrees", false);
+                Check(repo.IsBranchPinned(alpha) && !repo.HasPinnedBranches,
+                    "An empty branch query hides unavailable shortcuts without deleting persisted pins");
+                repo.Branches.Add(branches.Single(b => b.IsCurrent));
+                Invoke(repo, "RebuildPinnedBranchTrees", false);
+                Check(repo.IsBranchPinned(alpha), "An incomplete branch list does not discard pinned branches during sidebar rebuilds");
+            }
+            finally
+            {
+                repo.Branches.Clear();
+                repo.Branches.AddRange(branches);
+                Invoke(repo, "RebuildPinnedBranchTrees", false);
+            }
+            Check(repo.HasPinnedBranches && repo.PinnedBranchTrees.Single().Backend == alpha,
+                "Pinned shortcuts reappear when a complete branch list becomes available");
             repo.Filter = "beta";
             Check(!repo.HasPinnedBranches && repo.IsBranchPinned(alpha), "Text filtering hides unmatched pins without forgetting them");
             repo.Filter = string.Empty;
@@ -103,6 +123,25 @@ internal static partial class Program
             Check(!repo.UIStates.PinnedBranches.Contains("refs/heads/feature/renamed"), "Branch refresh removes deleted pins without retaining stale shortcuts");
         }
         finally { window?.Close(); repo.Close(); Application.Current.RequestedThemeVariant = theme; }
+    }
+
+    private static void TestSelectionAfterStagingLastChange()
+    {
+        foreach (var mode in Enum.GetValues<ChangeViewMode>())
+        {
+            var changes = new[] { "src/a.txt", "src/b.txt", "src/c.txt", "src/d.txt" }
+                .Select(path => new Change { Path = path, WorkTree = ChangeState.Modified }).ToList();
+            var view = new ChangeCollectionView { ViewMode = mode, Changes = changes };
+            foreach (var (indices, expected) in new (int[], int)[]
+            {
+                ([], 0), ([0], 1), ([1], 2), ([3], 2), ([2, 3], 1), ([0, 1, 2, 3], -1),
+            })
+            {
+                view.SelectedChanges = indices.Select(i => changes[i]).ToList();
+                Check(view.GetNextChangeWithoutSelection() == (expected < 0 ? null : changes[expected]),
+                    $"Staging selection [{string.Join(',', indices)}] chooses the nearest remaining change in {mode} view");
+            }
+        }
     }
 
     private static void TestSafeGraphPenRendering()

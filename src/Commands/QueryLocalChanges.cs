@@ -49,9 +49,9 @@ namespace SourceGit.Commands
                         if (!proc.HasExited)
                             Native.OS.TerminateProcess(proc);
                     }
-                    catch (InvalidOperationException)
+                    catch
                     {
-                        // The process can exit between HasExited and termination.
+                        // The process can exit between checking its state and termination.
                     }
                 });
 

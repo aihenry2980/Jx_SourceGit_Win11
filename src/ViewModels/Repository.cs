@@ -1105,7 +1105,7 @@ namespace SourceGit.ViewModels
             RebuildPinnedBranchTrees();
         }
 
-        private void RebuildPinnedBranchTrees()
+        private void RebuildPinnedBranchTrees(bool removeStale = false)
         {
             if (_uiStates == null || _shouldApplyPresetBranchFilterOnInitialBranchLoad)
                 return;
@@ -1135,7 +1135,7 @@ namespace SourceGit.ViewModels
                     branch.CommitterDate));
             }
 
-            if (stale.Count > 0)
+            if (removeStale && stale.Count > 0)
             {
                 foreach (var s in stale)
                     pinned.Remove(s);
@@ -3188,7 +3188,8 @@ namespace SourceGit.ViewModels
                     RemoveInvalidBranchHistoryFilters(branches);
                     RefreshBranchSidebarByCurrentFilters();
                     ApplyPresetBranchFilterIfNeededOnInitialLoad();
-                    RebuildPinnedBranchTrees();
+                    // `QueryBranches` returns an empty list when it fails, so pinned branches can not be considered deleted.
+                    RebuildPinnedBranchTrees(branches.Count > 0);
                     ValidateHistoryFilters(true);
 
                     if (_workingCopy != null)
@@ -4876,6 +4877,9 @@ namespace SourceGit.ViewModels
 
         public async Task AutoUpdateSubmodulesAsync(Models.ICommandLog log)
         {
+            if (!MayHaveSubmodules())
+                return;
+
             var submodules = await new Commands.QueryUpdatableSubmodules(FullPath, false).GetResultAsync();
             if (submodules.Count == 0)
                 return;
