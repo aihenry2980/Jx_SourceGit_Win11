@@ -98,7 +98,19 @@ namespace SourceGit.ViewModels
             OnPropertyChanged(nameof(IsCancellationRequested));
             OnPropertyChanged(nameof(CanCancel));
             OnPropertyChanged(nameof(StatusText));
-            _cancelAction?.Invoke();
+            try
+            {
+                _cancelAction?.Invoke();
+            }
+            catch (ObjectDisposedException)
+            {
+                // Completion can be queued on the UI thread after the worker has disposed its source.
+                AppendLine("[The operation has already ended; its cancellation source is no longer available.]");
+            }
+            catch (Exception ex)
+            {
+                AppendLine($"[Could not complete the cancellation request: {ex.Message}]");
+            }
         }
 
         public void Subscribe(Models.ICommandLogReceiver receiver)

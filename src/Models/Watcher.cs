@@ -4,6 +4,8 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 
+using Avalonia.Threading;
+
 namespace SourceGit.Models
 {
     public class Watcher : IDisposable
@@ -18,7 +20,9 @@ namespace SourceGit.Models
 
             public void Dispose()
             {
-                Interlocked.Decrement(ref _target._lockCount);
+                var target = Interlocked.Exchange(ref _target, null);
+                if (target != null)
+                    Interlocked.Decrement(ref target._lockCount);
             }
 
             private Watcher _target;
@@ -129,6 +133,10 @@ namespace SourceGit.Models
 
         public void Dispose()
         {
+            if (Interlocked.Exchange(ref _disposed, 1) != 0)
+                return;
+
+            Interlocked.Exchange(ref _timer, null)?.Dispose();
             foreach (var watcher in _watchers)
             {
                 watcher.EnableRaisingEvents = false;
@@ -136,15 +144,32 @@ namespace SourceGit.Models
             }
 
             _watchers.Clear();
-            _timer.Dispose();
-            _timer = null;
         }
 
         private void Tick(object sender)
         {
-            if (Interlocked.Read(ref _lockCount) > 0)
+            if (Volatile.Read(ref _disposed) != 0 ||
+                Interlocked.Read(ref _lockCount) > 0 ||
+                Interlocked.CompareExchange(ref _tickQueued, 1, 0) != 0)
                 return;
 
+            // Serialize refresh scheduling with repository close and coalesce timer ticks while UI is busy.
+            Dispatcher.UIThread.Post(() =>
+            {
+                try
+                {
+                    if (Volatile.Read(ref _disposed) == 0 && Interlocked.Read(ref _lockCount) == 0)
+                        ProcessChanges();
+                }
+                finally
+                {
+                    Volatile.Write(ref _tickQueued, 0);
+                }
+            }, DispatcherPriority.Background);
+        }
+
+        private void ProcessChanges()
+        {
             var now = DateTime.Now.ToFileTime();
             var refreshCommits = false;
             var refreshSubmodules = false;
@@ -231,7 +256,7 @@ namespace SourceGit.Models
 
         private void OnRepositoryChanged(object o, FileSystemEventArgs e)
         {
-            if (string.IsNullOrEmpty(e.Name) || e.Name.Equals(".git", StringComparison.Ordinal))
+            if (Volatile.Read(ref _disposed) != 0 || string.IsNullOrEmpty(e.Name) || e.Name.Equals(".git", StringComparison.Ordinal))
                 return;
 
             var name = e.Name.Replace('\\', '/').TrimEnd('/');
@@ -250,6 +275,9 @@ namespace SourceGit.Models
         /// </summary>
         private void OnWatcherError(object o, ErrorEventArgs e)
         {
+            if (Volatile.Read(ref _disposed) != 0)
+                return;
+
             var desired = DateTime.Now.AddSeconds(1).ToFileTime();
             Interlocked.Exchange(ref _updateBranch, desired);
             Interlocked.Exchange(ref _updateTags, desired);
@@ -261,7 +289,7 @@ namespace SourceGit.Models
 
         private void OnGitDirChanged(object o, FileSystemEventArgs e)
         {
-            if (string.IsNullOrEmpty(e.Name))
+            if (Volatile.Read(ref _disposed) != 0 || string.IsNullOrEmpty(e.Name))
                 return;
 
             var name = e.Name.Replace('\\', '/').TrimEnd('/');
@@ -270,7 +298,7 @@ namespace SourceGit.Models
 
         private void OnWorkingCopyChanged(object o, FileSystemEventArgs e)
         {
-            if (string.IsNullOrEmpty(e.Name))
+            if (Volatile.Read(ref _disposed) != 0 || string.IsNullOrEmpty(e.Name))
                 return;
 
             var name = e.Name.Replace('\\', '/').TrimEnd('/');
@@ -407,6 +435,8 @@ namespace SourceGit.Models
         private List<FileSystemWatcher> _watchers;
         private readonly HashSet<string> _submoduleRoots;
         private Timer _timer;
+        private int _disposed;
+        private int _tickQueued;
 
         private long _lockCount;
         private long _updateWC;

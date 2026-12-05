@@ -1315,21 +1315,31 @@ namespace SourceGit.ViewModels
 
         public void Close()
         {
+            if (_uiStates == null)
+                return;
+
             Interlocked.Increment(ref _refreshSubmodulesVersion);
             IsSubmodulesLoading = false;
             IsRecursiveFetchProgressVisible = false;
             RecursiveFetchTask = null;
-            foreach (var task in BackgroundTasks)
+            foreach (var task in BackgroundTasks.ToArray())
                 task.Log.Cancel();
             BackgroundTasks.Clear();
             _historyQuickFindDebounce?.Cancel();
             _historyQuickFindDebounce?.Dispose();
             _historyQuickFindDebounce = null;
-            var commitMessage = _workingCopy.CommitMessage;
-            if (!string.IsNullOrEmpty(commitMessage) && _workingCopy.InProgressContext != null)
+            var commitMessage = _workingCopy?.CommitMessage ?? string.Empty;
+            if (!string.IsNullOrEmpty(commitMessage) && _workingCopy?.InProgressContext != null)
             {
-                File.WriteAllText(Path.Combine(GitDir, "MERGE_MSG"), commitMessage);
-                commitMessage = string.Empty; // Clears this from ui-state, since it is already saved in MERGE_MSG file.
+                try
+                {
+                    File.WriteAllText(Path.Combine(GitDir, "MERGE_MSG"), commitMessage);
+                    commitMessage = string.Empty; // Already saved in MERGE_MSG; no duplicate UI-state draft needed.
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    SendNotification($"Could not save MERGE_MSG. Kept the commit draft in repository UI state instead. {ex.Message}", true);
+                }
             }
 
             _uiStates.LastCommitMessage = commitMessage;
@@ -1369,7 +1379,7 @@ namespace SourceGit.ViewModels
             NotifyFoldControlsChanged();
 
             _watcher?.Dispose();
-            _histories.Dispose();
+            _histories?.Dispose();
 
             _watcher = null;
             _histories = null;

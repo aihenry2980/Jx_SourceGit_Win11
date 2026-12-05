@@ -261,6 +261,7 @@ namespace SourceGit.ViewModels
         public WorkingCopy(Repository repo)
         {
             _repo = repo;
+            _restoredCommitMessage = repo.UIStates?.LastCommitMessage;
         }
 
         public void SetData(List<Models.Change> changes)
@@ -883,6 +884,9 @@ namespace SourceGit.ViewModels
             if (version != _inProgressRefreshVersion)
                 return;
 
+            var hasRestoredDraft = !string.IsNullOrEmpty(_restoredCommitMessage) &&
+                string.Equals(_commitMessage, _restoredCommitMessage, StringComparison.Ordinal);
+            _restoredCommitMessage = null;
             InProgressContext = nextContext;
             UpdateDetail();
 
@@ -899,7 +903,7 @@ namespace SourceGit.ViewModels
                 return;
             }
 
-            if (_inProgressContext.GetType() == oldType && !string.IsNullOrEmpty(_commitMessage))
+            if (hasRestoredDraft || (_inProgressContext.GetType() == oldType && !string.IsNullOrEmpty(_commitMessage)))
                 return;
 
             if (LoadCommitMessageFromFile(Path.Combine(_repo.GitDir, "MERGE_MSG")))
@@ -1069,5 +1073,6 @@ namespace SourceGit.ViewModels
         private int _stagedChangesWithAmendVersion = 0;
         private int _inProgressRefreshVersion = 0;
         private string _autoLoadedCommitMessage = null;
+        private string _restoredCommitMessage = null;
     }
 }

@@ -117,7 +117,9 @@ namespace SourceGit.Commands
             {
                 if (RaiseError)
                 {
-                    var errMsg = string.Join("\n", errs).Trim();
+                    string errMsg;
+                    lock (errs)
+                        errMsg = string.Join("\n", errs).Trim();
                     if (!string.IsNullOrEmpty(errMsg))
                         RaiseException(errMsg);
                 }
@@ -322,7 +324,9 @@ namespace SourceGit.Commands
                     return;
             }
 
-            errs.Add(line);
+            // stdout and stderr callbacks can run concurrently.
+            lock (errs)
+                errs.Add(line);
         }
 
         private class CapturedProcess

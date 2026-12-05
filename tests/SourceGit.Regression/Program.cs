@@ -77,8 +77,16 @@ internal static partial class Program
             return;
         }
 
+        if (args is ["--crash-safety"])
+        {
+            TestCrashSafety();
+            Console.WriteLine($"PASS: {_checks} crash safety checks. Isolated data: {_root}");
+            return;
+        }
+
         if (args is ["--runtime-crashes"])
         {
+            TestCrashSafety();
             TestRuntimeCrashes();
             TestCustomActions();
             Console.WriteLine($"PASS: {_checks} runtime crash checks. Isolated data and previews: {_root}");
@@ -327,6 +335,7 @@ internal static partial class Program
         TestWelcomeUpstreamMerge();
         TestMergeLifecycle();
         TestRuntimeCrashes();
+        TestCrashSafety();
         TestMissingBranches();
         TestContainingBranches();
         TestFilterColorsAndCheckout();
