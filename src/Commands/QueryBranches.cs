@@ -16,12 +16,17 @@ namespace SourceGit.Commands
             Args = "branch -l --all -v --format=\"%(refname)%00%(committerdate:unix)%00%(objectname)%00%(HEAD)%00%(upstream)%00%(upstream:trackshort)%00%(worktreepath)\"";
         }
 
-        public async Task<List<Models.Branch>> GetResultAsync()
+        public async Task<List<Models.Branch>> GetResultAsync(bool queryTrackingStatus = true, bool throwOnError = false)
         {
             var branches = new List<Models.Branch>();
             var rs = await ReadToEndAsync().ConfigureAwait(false);
+            CancellationToken.ThrowIfCancellationRequested();
             if (!rs.IsSuccess)
+            {
+                if (throwOnError)
+                    throw new InvalidOperationException(rs.StdErr);
                 return branches;
+            }
 
             var lines = rs.StdOut.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
             var mismatched = new HashSet<string>();
@@ -45,7 +50,7 @@ namespace SourceGit.Commands
                     {
                         b.IsUpstreamGone = false;
 
-                        if (mismatched.Contains(b.FullName))
+                        if (queryTrackingStatus && mismatched.Contains(b.FullName))
                             await new QueryTrackStatus(WorkingDirectory).GetResultAsync(b, upstream).ConfigureAwait(false);
                     }
                     else

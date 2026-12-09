@@ -31,6 +31,9 @@ namespace SourceGit.Views
                 OnRepositoryKeyDown,
                 RoutingStrategies.Tunnel,
                 true);
+            AddHandler(InputElement.KeyUpEvent, OnPresetBranchBackspaceKeyUp, RoutingStrategies.Tunnel, true);
+            AddHandler(InputElement.LostFocusEvent, (_, _) => ResetPresetBranchBackspace(), RoutingStrategies.Bubble, true);
+            DataContextChanged += (_, _) => ResetPresetBranchBackspace();
         }
 
         protected override void OnLoaded(RoutedEventArgs e)
@@ -141,6 +144,9 @@ namespace SourceGit.Views
 
         private void OnRepositoryKeyDown(object _, KeyEventArgs e)
         {
+            if (HandlePresetBranchDoubleBackspace(e))
+                return;
+
             if (e.Key != Key.F3 ||
                 DataContext is not ViewModels.Repository repo ||
                 repo.SelectedViewIndex != 0 ||
@@ -150,6 +156,68 @@ namespace SourceGit.Views
             }
 
             repo.NavigateHistoryQuickFind(!e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+            e.Handled = true;
+        }
+
+        private bool HandlePresetBranchDoubleBackspace(KeyEventArgs e)
+        {
+            if (e.Key != Key.Back || e.KeyModifiers != KeyModifiers.None ||
+                e.Source is not TextBox box || !string.IsNullOrEmpty(box.Text) ||
+                DataContext is not ViewModels.Repository repo ||
+                (box != PresetBranchExactNameInputBox && box != PresetBranchContainsPatternInputBox && box != PresetBranchExcludeNameInputBox))
+            {
+                ResetPresetBranchBackspace();
+                return false;
+            }
+
+            e.Handled = true;
+            if (_presetBackspaceHeld)
+                return true;
+
+            _presetBackspaceHeld = true;
+            var now = Environment.TickCount64;
+            if (ReferenceEquals(_presetBackspaceTarget, box) && now - _presetBackspaceTime <= 500)
+            {
+                var draft = repo.PresetBranchFilterDraft;
+                var rules = ParsePresetBranchRules(box == PresetBranchExactNameInputBox ? draft.ExactNames :
+                    box == PresetBranchContainsPatternInputBox ? draft.ContainsPatterns : draft.ExcludeNames);
+                if (rules.Count > 0)
+                {
+                    rules.RemoveAt(rules.Count - 1);
+                    var next = string.Join('\n', rules);
+                    if (box == PresetBranchExactNameInputBox)
+                        draft.ExactNames = next;
+                    else if (box == PresetBranchContainsPatternInputBox)
+                        draft.ContainsPatterns = next;
+                    else
+                        draft.ExcludeNames = next;
+                }
+                _presetBackspaceTarget = null;
+            }
+            else
+            {
+                _presetBackspaceTarget = box;
+                _presetBackspaceTime = now;
+            }
+            return true;
+        }
+
+        private void OnPresetBranchBackspaceKeyUp(object _, KeyEventArgs e)
+        {
+            if (e.Key == Key.Back)
+                _presetBackspaceHeld = false;
+        }
+
+        private void ResetPresetBranchBackspace()
+        {
+            _presetBackspaceTarget = null;
+            _presetBackspaceHeld = false;
+        }
+
+        private void OnFindBranchesRecursively(object _, RoutedEventArgs e)
+        {
+            if (DataContext is ViewModels.Repository repo)
+                this.ShowWindow(new ViewModels.FindBranchesRecursively(repo, SidebarFilterInput.Text));
             e.Handled = true;
         }
 
@@ -1171,6 +1239,9 @@ namespace SourceGit.Views
             if (sender is not TextBox textBox)
                 return;
 
+            if (!string.IsNullOrEmpty(textBox.Text))
+                ResetPresetBranchBackspace();
+
             if (DataContext is ViewModels.Repository repo && textBox.Text?.IndexOfAny(['\r', '\n', '\t', ' ']) >= 0)
             {
                 _ = textBox.Name switch
@@ -1951,6 +2022,9 @@ namespace SourceGit.Views
                 .Take(200).Select(x => x.Name).ToList();
         }
         private readonly DataFormat<string> _dndPresetBranchNameFormat = DataFormat.CreateStringApplicationFormat("sourcegit-dnd-branch-filter-name");
+        private TextBox _presetBackspaceTarget;
+        private long _presetBackspaceTime;
+        private bool _presetBackspaceHeld;
         private readonly Dictionary<TextBox, ContextMenu> _presetBranchSuggestionMenus = [];
         private readonly Dictionary<TextBox, List<string>> _presetBranchInputSuggestions = [];
         private readonly Dictionary<TextBox, int> _presetBranchInputSuggestionIndexes = [];

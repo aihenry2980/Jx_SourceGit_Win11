@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace SourceGit.Commands
@@ -11,7 +12,7 @@ namespace SourceGit.Commands
     {
         [GeneratedRegex(@"^([U\-\+ ])([0-9a-f]+)\s(.*?)(\s\(.*\))?$")]
         private static partial Regex REG_FORMAT_STATUS();
-        [GeneratedRegex(@"^submodule\.(\S*)\.(\w+)=(.*)$")]
+        [GeneratedRegex(@"^submodule\.(.+)\.(\w+)=(.*)$")]
         private static partial Regex REG_FORMAT_MODULE_INFO();
 
         public QuerySubmodules(string repo, int maxDepth = 1, bool queryStatus = true, int maxResults = int.MaxValue)
@@ -30,7 +31,7 @@ namespace SourceGit.Commands
             var visited = new HashSet<string>(comparer);
             var root = NormalizeRepositoryPath(WorkingDirectory);
             var limit = new QueryLimit(_maxResults);
-            return await QueryRecursivelyAsync(root, string.Empty, _maxDepth, visited, _queryStatus, limit).ConfigureAwait(false);
+            return await QueryRecursivelyAsync(root, string.Empty, _maxDepth, visited, _queryStatus, limit, CancellationToken).ConfigureAwait(false);
         }
 
         private static async Task<List<Models.Submodule>> QueryRecursivelyAsync(
@@ -39,16 +40,22 @@ namespace SourceGit.Commands
             int remainingDepth,
             HashSet<string> visited,
             bool queryStatus,
-            QueryLimit limit)
+            QueryLimit limit,
+            CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var normalizedRepo = NormalizeRepositoryPath(repo);
             if (limit.IsReached || string.IsNullOrEmpty(normalizedRepo) || !Directory.Exists(normalizedRepo) || !visited.Add(normalizedRepo))
                 return [];
 
-            var current = await new QuerySubmodules(normalizedRepo, 1, queryStatus).GetCurrentLevelAsync().ConfigureAwait(false);
+            var current = await new QuerySubmodules(normalizedRepo, 1, queryStatus)
+            {
+                CancellationToken = cancellationToken,
+            }.GetCurrentLevelAsync().ConfigureAwait(false);
             var outs = new List<Models.Submodule>();
             foreach (var module in current)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (limit.IsReached)
                     break;
 
@@ -67,7 +74,7 @@ namespace SourceGit.Commands
                 if (!Directory.Exists(submoduleRepo))
                     continue;
 
-                var children = await QueryRecursivelyAsync(submoduleRepo, module.Path, remainingDepth - 1, visited, queryStatus, limit).ConfigureAwait(false);
+                var children = await QueryRecursivelyAsync(submoduleRepo, module.Path, remainingDepth - 1, visited, queryStatus, limit, cancellationToken).ConfigureAwait(false);
                 if (children.Exists(x => x.IsDirty))
                 {
                     module.HasSubmoduleChanges = true;

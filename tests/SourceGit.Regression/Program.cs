@@ -77,6 +77,13 @@ internal static partial class Program
             return;
         }
 
+        if (args is ["--branch-submodule-productivity"])
+        {
+            TestBranchSubmoduleProductivity();
+            Console.WriteLine($"PASS: {_checks} branch/submodule productivity checks. Isolated data and previews: {_root}");
+            return;
+        }
+
         if (args is ["--crash-safety"])
         {
             TestCrashSafety();
@@ -366,6 +373,7 @@ internal static partial class Program
         TestVisibilityIncludes();
         TestBranchMenus();
         TestProductivityRefinements();
+        TestBranchSubmoduleProductivity();
         TestFetchFeedbackAndCompactMenus();
         TestLauncherTitleIntegration();
         Console.WriteLine($"PASS: {_checks} checks. Isolated data and preview: {_root}");

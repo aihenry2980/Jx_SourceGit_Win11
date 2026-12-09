@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 using Avalonia;
 using Avalonia.Controls;
@@ -123,6 +124,7 @@ namespace SourceGit.Views
         public SubmodulesView()
         {
             InitializeComponent();
+            AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel, true);
         }
 
         public void ToggleNodeIsExpanded(ViewModels.SubmoduleTreeNode node)
@@ -364,6 +366,23 @@ namespace SourceGit.Views
 
         private void OnKeyDown(object sender, KeyEventArgs e)
         {
+            var list = sender as ListBox ?? e.Source as ListBox ?? (e.Source as Visual)?.FindAncestorOfType<ListBox>();
+            if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None &&
+                list?.SelectedItems is { Count: > 0 } && DataContext is ViewModels.Repository repo)
+            {
+                var selected = list.SelectedItems.Cast<object>().Select(item => item switch
+                {
+                    ViewModels.SubmoduleTreeNode node => node.Module,
+                    Models.Submodule module => module,
+                    _ => null,
+                }).Where(module => module != null && module.Status != Models.SubmoduleStatus.NotInited)
+                    .DistinctBy(module => module.Path).ToArray();
+                foreach (var module in selected)
+                    repo.OpenSubmodule(module.Path);
+                e.Handled = true;
+                return;
+            }
+
             if (e.Key == Key.F && e.KeyModifiers == (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control))
             {
                 RaiseEvent(new RoutedEventArgs(SearchRequestedEvent));

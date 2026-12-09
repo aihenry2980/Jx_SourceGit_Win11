@@ -1232,6 +1232,13 @@ Manually add a branch/tag history filter will disable this feature automatically
   <x:String x:Key="Text.FindContainingBranches.CopyName" xml:space="preserve">Copy name</x:String>
   <x:String x:Key="Text.Toolbar.SubmoduleOptions" xml:space="preserve">Pull + Subs options</x:String>
   <x:String x:Key="Text.Toolbar.ChooseSubmodules" xml:space="preserve">Choose submodules...</x:String>
+  <x:String x:Key="Text.FindBranchesRecursively.Title" xml:space="preserve">Find branches in repository and submodules</x:String>
+  <x:String x:Key="Text.FindBranchesRecursively.Search" xml:space="preserve">Branch name</x:String>
+  <x:String x:Key="Text.FindBranchesRecursively.Searching" xml:space="preserve">Searching branches...</x:String>
+  <x:String x:Key="Text.FindBranchesRecursively.Progress" xml:space="preserve">Searched {0} repositories</x:String>
+  <x:String x:Key="Text.FindBranchesRecursively.Found" xml:space="preserve">{0} indexed branches · {1} repositories · {2} failed · {3} skipped</x:String>
+  <x:String x:Key="Text.FindBranchesRecursively.Canceled" xml:space="preserve">Canceled · {0} branches retained</x:String>
+  <x:String x:Key="Text.FindBranchesRecursively.CopyPath" xml:space="preserve">Copy repository path</x:String>
 </ResourceDictionary>
 
 

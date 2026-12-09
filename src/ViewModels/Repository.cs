@@ -4923,6 +4923,10 @@ namespace SourceGit.ViewModels
                 return;
 
             var root = Path.GetFullPath(Path.Combine(FullPath, submodule));
+            var marker = Path.Combine(root, ".git");
+            if (!File.Exists(marker) && !Directory.Exists(marker))
+                return;
+
             var normalizedPath = root.Replace('\\', '/').TrimEnd('/');
             var prefs = Preferences.Instance;
             var node = prefs.FindNode(normalizedPath);
