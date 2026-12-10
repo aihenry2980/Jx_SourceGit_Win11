@@ -81,6 +81,13 @@ namespace SourceGit.Views
 
         private bool _usesSeparateToolbarRow;
 
+        private void OnFindBranchesRecursively(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is ViewModels.Repository repo)
+                this.ShowWindow(new ViewModels.FindBranchesRecursively(repo));
+            e.Handled = true;
+        }
+
         protected override void OnLoaded(RoutedEventArgs e)
         {
             base.OnLoaded(e);

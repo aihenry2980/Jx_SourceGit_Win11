@@ -214,13 +214,6 @@ namespace SourceGit.Views
             _presetBackspaceHeld = false;
         }
 
-        private void OnFindBranchesRecursively(object _, RoutedEventArgs e)
-        {
-            if (DataContext is ViewModels.Repository repo)
-                this.ShowWindow(new ViewModels.FindBranchesRecursively(repo, SidebarFilterInput.Text));
-            e.Handled = true;
-        }
-
         private void OnOpenRecursiveLocalChanges(object _, RoutedEventArgs e)
         {
             if (DataContext is ViewModels.Repository repo)

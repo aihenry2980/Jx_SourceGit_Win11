@@ -10,14 +10,29 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace SourceGit.ViewModels
 {
+    public enum RepositoryBranchSearchState { Matched, NotFound, Uninitialized, Failed }
+
     public class RecursiveBranchSearchResult
     {
         public string RepositoryPath { get; init; }
         public string RelativePath { get; init; }
-        public Models.Branch Branch { get; init; }
-        public string Name => Branch.FriendlyName;
+        public IReadOnlyList<string> Matches { get; init; } = [];
+        public RepositoryBranchSearchState State { get; init; }
+        public string Error { get; init; } = string.Empty;
         public string RepositoryLabel => RelativePath == "." ? Path.GetFileName(RepositoryPath) : RelativePath;
-        public string Kind => App.Text(Branch.IsLocal ? "FindContainingBranches.Local" : "FindContainingBranches.Remote");
+        public string MatchingBranches => string.Join(Environment.NewLine, Matches);
+        public string MatchPreview => string.IsNullOrEmpty(Error) ? string.Join(", ", Matches.Take(8)) + (Matches.Count > 8 ? " ..." : string.Empty) : Error;
+        public bool HasDetail => HasMatch || !string.IsNullOrEmpty(Error);
+        public bool HasMatch => State == RepositoryBranchSearchState.Matched;
+        public bool CanOpen => State is RepositoryBranchSearchState.Matched or RepositoryBranchSearchState.NotFound;
+        public string StatusText => App.Text("FindBranchesRecursively." + State);
+        public uint StatusColor => State switch
+        {
+            RepositoryBranchSearchState.Matched => 0xFF10893E,
+            RepositoryBranchSearchState.Failed => 0xFFC43B1B,
+            RepositoryBranchSearchState.Uninitialized => 0xFF916000,
+            _ => 0xFF606060,
+        };
     }
 
     public class FindBranchesRecursively : ObservableObject, IDisposable
@@ -40,7 +55,7 @@ namespace SourceGit.ViewModels
             set
             {
                 if (SetProperty(ref _searchText, value ?? string.Empty))
-                    FilterResults();
+                    OnPropertyChanged(nameof(CanSearch));
             }
         }
 
@@ -54,10 +69,12 @@ namespace SourceGit.ViewModels
             {
                 SetProperty(ref _isSearching, value);
                 OnPropertyChanged(nameof(IsEmpty));
+                OnPropertyChanged(nameof(CanSearch));
             }
         }
-        public bool IsEmpty => !IsSearching && VisibleResults.Count == 0;
-        public string ResultCount => App.Text("FindContainingBranches.Branches", VisibleResults.Count);
+        public bool CanSearch => !_disposed && !IsSearching && !string.IsNullOrWhiteSpace(SearchText);
+        public bool IsEmpty => _hasSearched && !IsSearching && VisibleResults.Count == 0;
+        public string ResultCount => _hasSearched ? App.Text("FindBranchesRecursively.Repositories", VisibleResults.Count, _query) : string.Empty;
 
         public FindBranchesRecursively(Repository repo, string query = "")
         {
@@ -67,93 +84,108 @@ namespace SourceGit.ViewModels
 
         public async Task SearchAsync()
         {
-            if (_disposed || IsSearching)
+            if (!CanSearch)
                 return;
 
+            _query = SearchText.Trim();
+            var query = _query;
+            _hasSearched = true;
             IsSearching = true;
             _results.Clear();
-            FilterResults();
+            VisibleResults = [];
             Errors = string.Empty;
             Status = App.Text("FindBranchesRecursively.Searching");
             using var cancellation = new CancellationTokenSource();
             _cancellation = cancellation;
             var token = cancellation.Token;
-            var scanned = 0;
+            var matched = 0;
             var failed = 0;
             var skipped = 0;
             try
             {
                 await Task.Run(async () =>
                 {
-                    async Task ScanRepositoryAsync(string path, string relativePath)
-                    {
-                        token.ThrowIfCancellationRequested();
-                        await Dispatcher.UIThread.InvokeAsync(() =>
-                        {
-                            if (!_disposed)
-                                CurrentRepository = path;
-                        });
-                        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-                        using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, timeout.Token);
-                        try
-                        {
-                            var branches = await new Commands.QueryBranches(path) { CancellationToken = linked.Token }
-                                .GetResultAsync(queryTrackingStatus: false, throwOnError: true).ConfigureAwait(false);
-                            token.ThrowIfCancellationRequested();
-                            scanned++;
-                            await Dispatcher.UIThread.InvokeAsync(() =>
-                            {
-                                if (_disposed || token.IsCancellationRequested)
-                                    return;
-                                foreach (var branch in branches.Where(branch => !branch.IsDetachedHead))
-                                    _results.Add(new() { Branch = branch, RepositoryPath = path, RelativePath = relativePath });
-                                FilterResults();
-                                Status = App.Text("FindBranchesRecursively.Progress", scanned);
-                            });
-                        }
-                        catch (Exception ex) when (!token.IsCancellationRequested)
-                        {
-                            failed++;
-                            var reason = timeout.IsCancellationRequested ? App.Text("FindContainingBranches.TimedOut") : ex.Message;
-                            await Dispatcher.UIThread.InvokeAsync(() =>
-                            {
-                                if (!_disposed)
-                                    Errors += $"{relativePath}: {reason}\n";
-                            });
-                        }
-                    }
-
-                    await ScanRepositoryAsync(RepositoryPath, ".").ConfigureAwait(false);
-                    var modules = await new Commands.QuerySubmodules(RepositoryPath, int.MaxValue, false)
-                    {
-                        CancellationToken = token,
-                    }.GetResultAsync().ConfigureAwait(false);
                     var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
                     var root = Path.GetFullPath(RepositoryPath).Replace('\\', '/').TrimEnd('/');
-                    var visited = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal) { root };
-                    foreach (var module in modules)
+                    var visited = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+                    var pending = new Stack<(string Path, string RelativePath)>();
+                    pending.Push((root, "."));
+                    while (pending.TryPop(out var target))
                     {
                         token.ThrowIfCancellationRequested();
-                        var path = Path.GetFullPath(Path.Combine(root, module.Path)).Replace('\\', '/').TrimEnd('/');
-                        var marker = Path.Combine(path, ".git");
-                        // Never let an uninitialized module resolve Git commands in its parent repository.
-                        if (!path.StartsWith(root + "/", comparison) || !Directory.Exists(path) ||
-                            (!File.Exists(marker) && !Directory.Exists(marker)))
+                        if (!visited.Add(target.Path))
+                            continue;
+                        await Dispatcher.UIThread.InvokeAsync(() =>
+                        {
+                            if (!_disposed && !token.IsCancellationRequested)
+                                CurrentRepository = target.Path;
+                        });
+
+                        RecursiveBranchSearchResult result;
+                        var marker = Path.Combine(target.Path, ".git");
+                        if (target.RelativePath != "." && (!target.Path.StartsWith(root + "/", comparison) ||
+                            !Directory.Exists(target.Path) || (!File.Exists(marker) && !Directory.Exists(marker))))
                         {
                             skipped++;
-                            continue;
+                            result = new() { RepositoryPath = target.Path, RelativePath = target.RelativePath, State = RepositoryBranchSearchState.Uninitialized };
                         }
-                        if (visited.Add(path))
-                            await ScanRepositoryAsync(path, module.Path).ConfigureAwait(false);
+                        else
+                        {
+                            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                            using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, timeout.Token);
+                            try
+                            {
+                                var matches = await new Commands.QueryMatchingBranches(target.Path, query) { CancellationToken = linked.Token }
+                                    .GetResultAsync().ConfigureAwait(false);
+                                token.ThrowIfCancellationRequested();
+                                var modules = File.Exists(Path.Combine(target.Path, ".gitmodules"))
+                                    ? await new Commands.QuerySubmodules(target.Path, 1, false) { CancellationToken = linked.Token }.GetResultAsync().ConfigureAwait(false)
+                                    : [];
+                                linked.Token.ThrowIfCancellationRequested();
+                                // Preserve superproject-to-submodule order without touching sidebar collections or filters.
+                                for (var i = modules.Count - 1; i >= 0; i--)
+                                {
+                                    var path = Path.GetFullPath(Path.Combine(target.Path, modules[i].Path)).Replace('\\', '/').TrimEnd('/');
+                                    var relative = target.RelativePath == "." ? modules[i].Path : target.RelativePath + "/" + modules[i].Path;
+                                    pending.Push((path, relative));
+                                }
+                                if (matches.Count > 0)
+                                    matched++;
+                                result = new()
+                                {
+                                    RepositoryPath = target.Path, RelativePath = target.RelativePath, Matches = matches,
+                                    State = matches.Count > 0 ? RepositoryBranchSearchState.Matched : RepositoryBranchSearchState.NotFound,
+                                };
+                            }
+                            catch (Exception ex) when (!token.IsCancellationRequested)
+                            {
+                                failed++;
+                                result = new()
+                                {
+                                    RepositoryPath = target.Path, RelativePath = target.RelativePath, State = RepositoryBranchSearchState.Failed,
+                                    Error = timeout.IsCancellationRequested ? App.Text("FindContainingBranches.TimedOut") : ex.Message,
+                                };
+                            }
+                        }
+                        await Dispatcher.UIThread.InvokeAsync(() =>
+                        {
+                            if (_disposed || token.IsCancellationRequested)
+                                return;
+                            _results.Add(result);
+                            VisibleResults = _results.ToArray();
+                            if (!string.IsNullOrEmpty(result.Error))
+                                Errors += result.RelativePath + ": " + result.Error + Environment.NewLine;
+                            Status = App.Text("FindBranchesRecursively.Progress", _results.Count);
+                        });
                     }
                 }, token);
                 if (!_disposed)
-                    Status = App.Text("FindBranchesRecursively.Found", _results.Count, scanned, failed, skipped);
+                    Status = App.Text("FindBranchesRecursively.Found", VisibleResults.Count, matched, failed, skipped);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
                 if (!_disposed)
-                    Status = App.Text("FindBranchesRecursively.Canceled", _results.Count);
+                    Status = App.Text("FindBranchesRecursively.Canceled", VisibleResults.Count);
             }
             catch (Exception ex)
             {
@@ -169,7 +201,7 @@ namespace SourceGit.ViewModels
 
         public void OpenResult(RecursiveBranchSearchResult result)
         {
-            if (_disposed || result == null || _repo.UIStates == null)
+            if (_disposed || result?.CanOpen != true || _repo.UIStates == null)
                 return;
             if (result.RelativePath == ".")
                 App.GetLauncher()?.OpenRepositoryInTab(RepositoryPath, null);
@@ -187,26 +219,19 @@ namespace SourceGit.ViewModels
         {
             _disposed = true;
             Cancel();
-        }
-
-        private void FilterResults()
-        {
-            var query = SearchText.Trim();
-            VisibleResults = _results.Select(result => (Result: result, Rank: Models.BranchNameMatcher.Rank(result.Name, query)))
-                .Where(item => item.Rank >= 0).OrderBy(item => item.Rank)
-                .ThenBy(item => item.Result.RelativePath, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(item => item.Result.Name, StringComparer.OrdinalIgnoreCase)
-                .Select(item => item.Result).ToList();
+            OnPropertyChanged(nameof(CanSearch));
         }
 
         private readonly Repository _repo;
         private readonly List<RecursiveBranchSearchResult> _results = [];
         private IReadOnlyList<RecursiveBranchSearchResult> _visibleResults = [];
         private string _searchText;
+        private string _query = string.Empty;
         private string _status = string.Empty;
         private string _currentRepository = string.Empty;
         private string _errors = string.Empty;
         private bool _isSearching;
+        private bool _hasSearched;
         private bool _disposed;
         private CancellationTokenSource _cancellation;
     }

@@ -1236,9 +1236,17 @@ Manually add a branch/tag history filter will disable this feature automatically
   <x:String x:Key="Text.FindBranchesRecursively.Search" xml:space="preserve">Branch name</x:String>
   <x:String x:Key="Text.FindBranchesRecursively.Searching" xml:space="preserve">Searching branches...</x:String>
   <x:String x:Key="Text.FindBranchesRecursively.Progress" xml:space="preserve">Searched {0} repositories</x:String>
-  <x:String x:Key="Text.FindBranchesRecursively.Found" xml:space="preserve">{0} indexed branches · {1} repositories · {2} failed · {3} skipped</x:String>
-  <x:String x:Key="Text.FindBranchesRecursively.Canceled" xml:space="preserve">Canceled · {0} branches retained</x:String>
+  <x:String x:Key="Text.FindBranchesRecursively.Found" xml:space="preserve">{0} repositories · {1} with matches · {2} failed · {3} skipped</x:String>
+  <x:String x:Key="Text.FindBranchesRecursively.Canceled" xml:space="preserve">Canceled · {0} repository results retained</x:String>
   <x:String x:Key="Text.FindBranchesRecursively.CopyPath" xml:space="preserve">Copy repository path</x:String>
+  <x:String x:Key="Text.FindBranchesRecursively.Toolbar" xml:space="preserve">Branches</x:String>
+  <x:String x:Key="Text.FindBranchesRecursively.Run" xml:space="preserve">Search</x:String>
+  <x:String x:Key="Text.FindBranchesRecursively.Repositories" xml:space="preserve">Repositories ({0}) · {1}</x:String>
+  <x:String x:Key="Text.FindBranchesRecursively.Matched" xml:space="preserve">Found</x:String>
+  <x:String x:Key="Text.FindBranchesRecursively.NotFound" xml:space="preserve">Not found</x:String>
+  <x:String x:Key="Text.FindBranchesRecursively.Uninitialized" xml:space="preserve">Not initialized</x:String>
+  <x:String x:Key="Text.FindBranchesRecursively.Failed" xml:space="preserve">Failed</x:String>
+  <x:String x:Key="Text.FindBranchesRecursively.CopyMatches" xml:space="preserve">Copy matching branches</x:String>
 </ResourceDictionary>
 
 

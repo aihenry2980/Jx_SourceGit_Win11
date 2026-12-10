@@ -13,12 +13,10 @@ namespace SourceGit.Views
             InitializeComponent();
         }
 
-        protected override async void OnOpened(EventArgs e)
+        protected override void OnOpened(EventArgs e)
         {
             base.OnOpened(e);
             QueryBox.Focus();
-            if (DataContext is ViewModels.FindBranchesRecursively vm)
-                await vm.SearchAsync();
         }
 
         protected override void OnClosed(EventArgs e)
@@ -55,11 +53,11 @@ namespace SourceGit.Views
                 return;
             _menu?.Close();
             _menu = new ContextMenu();
-            var open = new MenuItem { Header = App.Text("Submodule.Open"), Icon = App.CreateMenuIcon("Icons.Folder.Open") };
+            var open = new MenuItem { Header = App.Text("Submodule.Open"), Icon = App.CreateMenuIcon("Icons.Folder.Open"), IsEnabled = result.CanOpen };
             open.Click += (_, _) => OpenResult(control);
             _menu.Items.Add(open);
-            var copy = new MenuItem { Header = App.Text("FindContainingBranches.CopyName"), Icon = App.CreateMenuIcon("Icons.Copy") };
-            copy.Click += async (_, _) => await this.CopyTextAsync(result.Name);
+            var copy = new MenuItem { Header = App.Text("FindBranchesRecursively.CopyMatches"), Icon = App.CreateMenuIcon("Icons.Copy"), IsEnabled = result.HasMatch };
+            copy.Click += async (_, _) => await this.CopyTextAsync(result.MatchingBranches);
             _menu.Items.Add(copy);
             var path = new MenuItem { Header = App.Text("FindBranchesRecursively.CopyPath"), Icon = App.CreateMenuIcon("Icons.Copy") };
             path.Click += async (_, _) => await this.CopyTextAsync(result.RepositoryPath);
@@ -72,6 +70,14 @@ namespace SourceGit.Views
         {
             if (DataContext is ViewModels.FindBranchesRecursively vm)
                 await vm.SearchAsync();
+        }
+        private async void OnQueryKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && DataContext is ViewModels.FindBranchesRecursively vm)
+            {
+                e.Handled = true;
+                await vm.SearchAsync();
+            }
         }
         private void OnCancel(object sender, RoutedEventArgs e) { if (DataContext is ViewModels.FindBranchesRecursively vm) vm.Cancel(); }
         private void OnClose(object sender, RoutedEventArgs e) => Close();

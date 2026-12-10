@@ -305,6 +305,14 @@
         </StackPanel>
       </Button>
 
+      <Button x:Name="FindBranchesRecursivelyButton" Classes="icon_button toolbar_button inspection" Width="64"
+              Click="OnFindBranchesRecursively" ToolTip.Tip="{DynamicResource Text.FindBranchesRecursively.Title}">
+        <StackPanel Orientation="Vertical" Spacing="1" HorizontalAlignment="Center">
+          <Path Width="14" Height="14" HorizontalAlignment="Center" Data="{StaticResource Icons.Search}"/>
+          <TextBlock Classes="toolbar_label" Text="{DynamicResource Text.FindBranchesRecursively.Toolbar}"/>
+        </StackPanel>
+      </Button>
+
       <Button Classes="icon_button toolbar_button" Width="52" Click="OpenConfigure">
         <ToolTip.Tip>
           <StackPanel Orientation="Vertical">

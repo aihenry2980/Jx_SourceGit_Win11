@@ -66,6 +66,7 @@ namespace SourceGit.ViewModels
             _cmds.Add(new("Repository.CustomActions", "custom actions", "Action", new ExecuteCustomActionCommandPalette(repo)));
 
             // Raw-Actions
+            _cmds.Add(new("FindBranchesRecursively.Title", "find branch submodules search", "Search", () => App.ShowWindow(new FindBranchesRecursively(repo))));
             _cmds.Add(new("Repository.NewBranch", "create branch", "Branch.Add", () => repo.CreateNewBranch()));
             _cmds.Add(new("CreateTag.Title", "create tag", "Tag.Add", () => repo.CreateNewTag()));
             _cmds.Add(new("Fetch", "fetch", "Fetch", async () => await repo.FetchAsync(false)));

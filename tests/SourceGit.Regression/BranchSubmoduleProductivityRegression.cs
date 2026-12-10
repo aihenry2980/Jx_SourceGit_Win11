@@ -103,20 +103,53 @@ internal static partial class Program
                 Press();
                 Check((string)rules.GetValue(draft) == "first\nsecond", "Moving focus breaks the Backspace double-press sequence: " + name);
             }
-            Check(view.FindControl<Button>("FindBranchesRecursivelyButton").IsEffectivelyVisible,
-                "Recursive branch search has a compact visible entry beside the sidebar filter");
+            Check(view.FindControl<Button>("FindBranchesRecursivelyButton") == null,
+                "Recursive branch search is no longer embedded in the sidebar filter");
             CaptureUxFrame(window, "branch-filter-double-backspace");
             view.FindControl<TextBox>("SidebarFilterInput").Text = "main";
-            view.FindControl<Button>("FindBranchesRecursivelyButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            var search = _lifetime.Windows.OfType<SourceGit.Views.FindBranchesRecursively>().Single();
+            var sidebar = repo.VisibleSubmodules;
+            var toolbar = new SourceGit.Views.RepositoryToolbar { DataContext = repo };
+            var toolbarWindow = new Window { Content = toolbar, Width = 1200, Height = 160 };
             try
             {
-                var vm = (FindBranchesRecursively)search.DataContext;
-                WaitUntil(() => !vm.IsSearching, "Search entry did not finish its initial scan.");
-                Check(vm.SearchText == "main" && vm.VisibleResults.Any(result => result.Name == "main"),
-                    "The real sidebar action opens recursive search with the current query and starts scanning");
+                toolbarWindow.Show();
+                PumpFor(50);
+                toolbar.FindControl<Button>("FindBranchesRecursivelyButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                var search = _lifetime.Windows.OfType<SourceGit.Views.FindBranchesRecursively>().Single();
+                try
+                {
+                    var vm = (FindBranchesRecursively)search.DataContext;
+                    PumpFor(100);
+                    Check(string.IsNullOrEmpty(vm.SearchText) && !vm.IsSearching && vm.VisibleResults.Count == 0 && string.IsNullOrEmpty(vm.Status),
+                        "The standalone toolbar entry opens an idle search box without adopting the sidebar query or starting a scan");
+                    Check(!search.FindControl<Button>("SearchButton").IsEnabled, "An empty standalone query cannot scan every branch");
+                    Wait(vm.SearchAsync());
+                    Check(string.IsNullOrEmpty(vm.Status) && vm.VisibleResults.Count == 0, "Programmatic empty search is also a no-op");
+                    var query = search.FindControl<TextBox>("QueryBox");
+                    query.Text = "main";
+                    PumpFor(50);
+                    Check(vm.CanSearch && !vm.IsSearching && vm.VisibleResults.Count == 0,
+                        "Typing into the independent search box does not run background Git commands");
+                    query.Focus();
+                    search.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+                    search.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+                    WaitUntil(() => !vm.IsSearching && vm.VisibleResults.Count == 1, "Explicit Enter did not search the root repository.");
+                    Check(vm.VisibleResults[0].HasMatch, "Enter runs the independent repository branch search");
+                    query.Text = "no-such-branch";
+                    var previousResults = vm.VisibleResults;
+                    PumpFor(50);
+                    Check(ReferenceEquals(previousResults, vm.VisibleResults) && vm.ResultCount.Contains("main"),
+                        "Editing a completed query preserves the previous result snapshot until Search is pressed");
+                    search.FindControl<Button>("SearchButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    WaitUntil(() => !vm.IsSearching, "Explicit Search did not finish.");
+                    Check(vm.VisibleResults.Single().State == RepositoryBranchSearchState.NotFound,
+                        "Search button reports that the repository does not contain the requested branch");
+                    Check(repo.Filter == "main" && ReferenceEquals(sidebar, repo.VisibleSubmodules),
+                        "Opening, typing and searching leave the existing sidebar filter and submodule collection unchanged");
+                }
+                finally { search.Close(); }
             }
-            finally { search.Close(); }
+            finally { toolbarWindow.Close(); }
         }
         finally { window.Close(); repo.Close(); }
     }
@@ -125,23 +158,46 @@ internal static partial class Program
     {
         var status = Git(repo.FullPath, "status", "--porcelain=v2");
         var head = Git(repo.FullPath, "rev-parse", "HEAD");
+        using var watcherLock = repo.LockWatcher();
+        var originalFilter = repo.Filter;
+        repo.Filter = "sidebar-only-unrelated-filter";
+        repo.RefreshSubmodules();
+        PumpFor(50);
+        WaitUntil(() => !repo.IsSubmodulesLoading, "Sidebar submodules did not finish loading.");
+        var sidebar = repo.VisibleSubmodules;
+        var sidebarModules = repo.Submodules;
+        var filter = repo.Filter;
         using var vm = new FindBranchesRecursively(repo, "dvlp");
+        Check(!vm.IsSearching && vm.VisibleResults.Count == 0, "Constructing a recursive search model does not index any branches");
         var pending = vm.SearchAsync();
         Check(vm.IsSearching, "Recursive branch search reports activity immediately");
         Wait(pending);
         foreach (var path in new[] { ".", "packages/module", "packages/module/deep/child", "packages/other module" })
-            Check(vm.VisibleResults.Any(result => result.RelativePath == path), "Abbreviated branch search reaches repository: " + path);
-        Check(vm.VisibleResults.Any(result => !result.Branch.IsLocal && result.Name == "upstream/develop"),
+            Check(vm.VisibleResults.Any(result => result.RelativePath == path && result.HasMatch), "Abbreviated branch search reaches repository: " + path);
+        Check(vm.VisibleResults.Single(result => result.RelativePath == ".").Matches.Contains("upstream/develop"),
             "Recursive branch search includes remote-tracking branches without fetching");
-        Check(vm.VisibleResults.All(result => result.RelativePath is not "missing" and not "broken") && vm.Errors.Contains("broken"),
-            "Missing modules never inherit parent branches and invalid Git directories report partial failure");
+        Check(vm.VisibleResults.Single(result => result.RelativePath == "missing").State == RepositoryBranchSearchState.Uninitialized &&
+            vm.VisibleResults.Single(result => result.RelativePath == "broken").State == RepositoryBranchSearchState.Failed && vm.Errors.Contains("broken"),
+            "Uninitialized and broken repositories have distinct results and are never mislabeled as no match");
+        Check(vm.VisibleResults.Count == 6 && vm.VisibleResults[0].RelativePath == "." && vm.VisibleResults[1].RelativePath == "packages/module" &&
+            vm.VisibleResults[2].RelativePath == "packages/module/deep/child", "Results have one row per repository in superproject-to-submodule order");
+        var snapshot = vm.VisibleResults;
         vm.SearchText = "Feature/Dev_Lop/leaf";
-        Check(vm.VisibleResults.Count == 1 && vm.VisibleResults[0].RelativePath == "packages/module/deep/child",
-            "Live search retains the owning repository for identical and nested branch names");
+        Check(ReferenceEquals(snapshot, vm.VisibleResults), "Editing a branch name does not refilter or index repositories automatically");
+        Wait(vm.SearchAsync());
+        Check(vm.VisibleResults.Count(result => result.HasMatch) == 1 &&
+            vm.VisibleResults.Single(result => result.HasMatch).RelativePath == "packages/module/deep/child",
+            "An explicit search identifies the nested repository containing the requested branch");
+        Check(vm.VisibleResults.Count(result => result.State == RepositoryBranchSearchState.NotFound) == 3,
+            "Repositories without that branch remain visible with a no-match result");
         vm.SearchText = "no-such-branch";
-        Check(vm.IsEmpty, "No-match search has an explicit empty state");
+        Wait(vm.SearchAsync());
+        Check(!vm.IsEmpty && vm.VisibleResults.Count(result => result.State == RepositoryBranchSearchState.NotFound) == 4,
+            "A nonexistent branch reports no match for every searchable repository instead of hiding them");
         vm.SearchText = "develop";
-        Check(vm.VisibleResults.Count >= 4, "Changing search text filters the cached result without rescanning repositories");
+        Wait(vm.SearchAsync());
+        Check(vm.VisibleResults.Count == 6 && vm.VisibleResults.Count(result => result.HasMatch) == 3,
+            "The independent search reports matches per repository rather than indexing every branch into the UI");
 
         var oldTheme = Application.Current.RequestedThemeVariant;
         try
@@ -158,7 +214,7 @@ internal static partial class Program
                     WaitUntil(() => !vm.IsSearching, "Search window did not finish scanning.");
                     PumpFor(100);
                     var list = window.FindControl<ListBox>("ResultsList");
-                    Check(list.Bounds.Width > 0 && list.Bounds.Width <= window.Bounds.Width && vm.VisibleResults.Count >= 4,
+                    Check(list.Bounds.Width > 0 && list.Bounds.Width <= window.Bounds.Width && vm.VisibleResults.Count == 6,
                         $"Recursive search results fit and remain usable: {theme}/{width}");
                     CaptureUxFrame(window, $"recursive-branch-search-{theme}-{width}");
                 }
@@ -166,7 +222,7 @@ internal static partial class Program
             }
         }
         finally { Application.Current.RequestedThemeVariant = oldTheme; }
-        using var cancel = new FindBranchesRecursively(repo);
+        using var cancel = new FindBranchesRecursively(repo, "main");
         pending = cancel.SearchAsync();
         cancel.Cancel();
         Wait(pending);
@@ -185,6 +241,12 @@ internal static partial class Program
         catch (OperationCanceledException) { Check(true, "Recursive submodule discovery honors its cancellation token"); }
         Check(Git(repo.FullPath, "rev-parse", "HEAD") == head && Git(repo.FullPath, "status", "--porcelain=v2") == status,
             "Recursive branch search never checks out, stages, initializes or changes the working tree");
+        Check(repo.Filter == filter && ReferenceEquals(sidebar, repo.VisibleSubmodules) && ReferenceEquals(sidebarModules, repo.Submodules),
+            "Recursive repository discovery and branch queries never update the sidebar models");
+        var lightweight = new SourceGit.Commands.QueryMatchingBranches(repo.FullPath, "main");
+        Check(lightweight.Args.StartsWith("for-each-ref", StringComparison.Ordinal) && !lightweight.Args.Contains("committerdate") && !lightweight.Args.Contains("worktreepath"),
+            "Independent search queries reference names only, without branch tracking or history metadata");
+        repo.Filter = originalFilter;
     }
 
     private static void TestSubmoduleMultiOpen(Repository repo)
