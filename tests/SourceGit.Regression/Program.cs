@@ -152,6 +152,14 @@ internal static partial class Program
             return;
         }
 
+        if (args is ["--december-upstream-merge"])
+        {
+            TestDecemberUpstreamUiFixes();
+            TestLauncherTitleIntegration();
+            Console.WriteLine($"PASS: {_checks} December upstream merge checks. Isolated data and previews: {_root}");
+            return;
+        }
+
         if (args is ["--upstream-merge"])
         {
             TestUpstreamDiffIntegration();
@@ -375,6 +383,7 @@ internal static partial class Program
         TestProductivityRefinements();
         TestBranchSubmoduleProductivity();
         TestFetchFeedbackAndCompactMenus();
+        TestDecemberUpstreamUiFixes();
         TestLauncherTitleIntegration();
         Console.WriteLine($"PASS: {_checks} checks. Isolated data and preview: {_root}");
     }

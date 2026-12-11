@@ -11,6 +11,9 @@ internal static partial class Program
     private static void TestLauncherTitleIntegration()
     {
         var workspace = Preferences.Instance.GetActiveWorkspace();
+        var savedWorkspaces = Preferences.Instance.Workspaces.ToArray();
+        Preferences.Instance.Workspaces.Clear();
+        Preferences.Instance.Workspaces.Add(workspace);
         workspace.Repositories.Clear();
         workspace.Name = "Workspace One";
         var launcher = new Launcher(null);
@@ -25,6 +28,17 @@ internal static partial class Program
         try
         {
             PumpFor(100);
+            Check(window.Title == "Repository One", "A single workspace does not clutter the title with its name");
+            first.Node.Name = "Single Workspace Rename";
+            PumpFor(30);
+            Check(window.Title == "Single Workspace Rename", "Single-workspace titles still update when the repository is renamed");
+            workspace.Name = "Hidden Workspace Name";
+            PumpFor(30);
+            Check(window.Title == "Single Workspace Rename", "Renaming the only workspace keeps its name out of the title");
+            workspace.Name = "Workspace One";
+            Preferences.Instance.Workspaces.Add(new Workspace { Name = "Workspace Two" });
+            first.Node.Name = "Repository One";
+            PumpFor(30);
             var frame = window.FindControl<Border>("WindowHighlightBorder");
             Check(frame.BorderThickness == new Thickness(3), "Launcher keeps a three-pixel perimeter around its content");
             Check(((ISolidColorBrush)frame.BorderBrush).Color == Colors.Red,
@@ -106,6 +120,8 @@ internal static partial class Program
         finally
         {
             window.Close();
+            Preferences.Instance.Workspaces.Clear();
+            Preferences.Instance.Workspaces.AddRange(savedWorkspaces);
             Application.Current.RequestedThemeVariant = ThemeVariant.Light;
         }
     }
