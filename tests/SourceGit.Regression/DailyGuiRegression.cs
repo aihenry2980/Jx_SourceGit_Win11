@@ -169,11 +169,11 @@ internal static partial class Program
             var slots = Enumerable.Range(0, 5).Select(i => toolbar.FindControl<Button>($"CustomActionSlot{i}Button")).ToArray();
             Check(slots.Count(b => b.IsVisible) == 1 && slots[0].Tag == null, "New toolbars show just one Add action position by default");
             var defaults = new Prefs { ToolbarCustomActionSlots = 0 };
-            Check(defaults.ToolbarCustomActionSlots == 1, "Action slot preference clamps to one at minimum");
+            Check(defaults.ToolbarCustomActionSlots == 0, "Action slots can all be removed without losing the add shortcut");
             defaults.ToolbarCustomActionSlots = 10;
             Check(defaults.ToolbarCustomActionSlots == 5, "Action slot preference clamps to five at maximum");
             foreach (var (name, width) in new[] { ("FetchButton", 56.0), ("FetchWithSubmodulesButton", 94),
-                ("PullWithSubmodulesButton", 82), ("UpdateSubmodulesRecursivelyButton", 100), ("CustomActionSlot0Button", 80) })
+                ("PullWithSubmodulesButton", 82), ("UpdateSubmodulesRecursivelyButton", 86), ("CustomActionSlot0Button", 80) })
                 Check(Math.Abs(toolbar.FindControl<Button>(name).Width - width * 1.1) < 0.01, "Toolbar click target is 1.1x wider: " + name);
             Check(Math.Abs(toolbar.FindControl<ToggleButton>("FocusCurrentBranchButton").Width - 56 * 1.1) < 0.01 &&
                 Math.Abs(toolbar.FindControl<Button>("PullSubmoduleOptionsButton").Width - 18 * 1.1) < 0.01,

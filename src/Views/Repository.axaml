@@ -19,7 +19,7 @@
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Background" Value="{Binding Source={x:Static vm:Preferences.Instance}, Path=MainAccentColor, Converter={x:Static c:CommitConverters.UInt32ToBrush}}"/>
       <Setter Property="Foreground" Value="{Binding Source={x:Static vm:Preferences.Instance}, Path=MainAccentColor, Converter={x:Static c:CommitConverters.UInt32ToContrastBrush}}"/>
-      <Setter Property="BorderBrush" Value="#80000000"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Button.Surface.Edge}"/>
       <Setter Property="Template">
         <ControlTemplate>
           <Grid x:Name="ApplyVisual">
@@ -46,20 +46,24 @@
       </Setter>
     </Style>
     <Style Selector="Button.apply_filter_round /template/ Border#ApplyFace">
-      <Setter Property="BoxShadow" Value="0 3 6 0 #50000000"/>
+      <Setter Property="BoxShadow" Value="{DynamicResource Button.Shadow.Rest}"/>
     </Style>
     <Style Selector="Button.apply_filter_round:pointerover /template/ Border#ApplyFace">
-      <Setter Property="BoxShadow" Value="0 5 10 0 #80000000"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource Brush.FG1}"/>
+      <Setter Property="BoxShadow" Value="{DynamicResource Button.Shadow.Hover}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
     </Style>
     <Style Selector="Button.apply_filter_round:pointerover /template/ Grid#ApplyVisual">
-      <Setter Property="RenderTransform"><TranslateTransform Y="-1"/></Setter>
+      <Setter Property="RenderTransform"><TranslateTransform Y="0"/></Setter>
     </Style>
     <Style Selector="Button.apply_filter_round:pressed /template/ Grid#ApplyVisual">
       <Setter Property="RenderTransform"><TranslateTransform Y="1"/></Setter>
     </Style>
     <Style Selector="Button.apply_filter_round:pressed /template/ Border#ApplyFace">
-      <Setter Property="BoxShadow" Value="0 1 2 0 #40000000"/>
+      <Setter Property="BoxShadow" Value="{DynamicResource Button.Shadow.Pressed}"/>
+    </Style>
+    <Style Selector="Button.apply_filter_round:focus-visible /template/ Border#ApplyFace">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
+      <Setter Property="BoxShadow" Value="{DynamicResource Button.Shadow.Hover}"/>
     </Style>
     <Style Selector="Button.apply_filter_round:pressed /template/ Border#ApplyGloss">
       <Setter Property="Opacity" Value="0.5"/>
@@ -150,21 +154,6 @@
     </Style>
     <Style Selector="RadioButton.history_order_segment.spp_fold:checked">
       <Setter Property="Background" Value="#B65C00"/>
-    </Style>
-    <Style Selector="Border.preset_rule_chip">
-      <Setter Property="BorderBrush" Value="#66000000"/>
-    </Style>
-    <Style Selector="Border.preset_rule_chip.exact_rule">
-      <Setter Property="Background" Value="#C62828"/>
-    </Style>
-    <Style Selector="Border.preset_rule_chip.contains_rule">
-      <Setter Property="Background" Value="#1565C0"/>
-    </Style>
-    <Style Selector="Border.preset_rule_chip.exclude_rule">
-      <Setter Property="Background" Value="#16743A"/>
-    </Style>
-    <Style Selector="Border.preset_rule_chip TextBlock">
-      <Setter Property="Foreground" Value="White"/>
     </Style>
     <Style Selector="Border.preset_rule_field">
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border2}"/>
@@ -682,9 +671,8 @@
               <v:PresetBranchRulePanel Rules="{Binding PresetBranchFilterDraft.ExactNames, Converter={x:Static c:StringConverters.ToPresetBranchRuleTokens}}">
                 <v:PresetBranchRulePanel.RuleTemplate>
                   <DataTemplate>
-                    <Border Classes="preset_rule_chip exact_rule" Margin="0,0,4,0"
+                    <Border Classes="chip rule_chip preset_rule_chip exact_rule" Margin="0,0,4,0"
                             Padding="4,2,4,2"
-                            CornerRadius="4"
                             BorderThickness="1"
                             DoubleTapped="OnPresetBranchRuleDoubleTapped"
                             ContextRequested="OnPresetBranchRuleContextRequested">
@@ -759,9 +747,8 @@
               <v:PresetBranchRulePanel Rules="{Binding PresetBranchFilterDraft.ContainsPatterns, Converter={x:Static c:StringConverters.ToPresetBranchRuleTokens}}">
                 <v:PresetBranchRulePanel.RuleTemplate>
                   <DataTemplate>
-                    <Border Classes="preset_rule_chip contains_rule" Margin="0,0,4,0"
+                    <Border Classes="chip rule_chip preset_rule_chip contains_rule" Margin="0,0,4,0"
                             Padding="4,2,4,2"
-                            CornerRadius="4"
                             BorderThickness="1"
                             DoubleTapped="OnPresetBranchRuleDoubleTapped"
                             ContextRequested="OnPresetBranchRuleContextRequested">
@@ -836,9 +823,8 @@
               <v:PresetBranchRulePanel Rules="{Binding PresetBranchFilterDraft.ExcludeNames, Converter={x:Static c:StringConverters.ToPresetBranchRuleTokens}}">
                 <v:PresetBranchRulePanel.RuleTemplate>
                   <DataTemplate>
-                    <Border Classes="preset_rule_chip exclude_rule" Margin="0,0,4,0"
+                    <Border Classes="chip rule_chip preset_rule_chip exclude_rule" Margin="0,0,4,0"
                             Padding="4,2,4,2"
-                            CornerRadius="4"
                             BorderThickness="1"
                             DoubleTapped="OnPresetBranchRuleDoubleTapped"
                             ContextRequested="OnPresetBranchRuleContextRequested">

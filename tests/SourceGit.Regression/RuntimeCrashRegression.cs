@@ -103,7 +103,7 @@ internal static partial class Program
             vm.SelectedLog = completed;
             completed.Complete(true);
             PumpFor(1500);
-            Check(window.FindControl<TextBlock>("AutoCloseCountdown").IsVisible,
+            Check(window.FindControl<SourceGit.Views.OperationProgress>("ProgressView").CloseSeconds > 0,
                 "Success flashing and countdown do not cause a layout loop");
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             using var frame = window.CaptureRenderedFrame();
@@ -113,14 +113,14 @@ internal static partial class Program
             var running = repo.CreateLog("Still fetching submodules");
             vm.SelectedLog = running;
             PumpFor(100);
-            Check(!window.FindControl<TextBlock>("AutoCloseCountdown").IsVisible,
+            Check(window.FindControl<SourceGit.Views.OperationProgress>("ProgressView").CloseSeconds == 0,
                 "Selecting a new running action cancels the previous action's auto-close countdown");
             var other = repo.CreateLog("Another completed action");
             other.AutoCloseOnSuccess = true;
             vm.SelectedLog = other;
             other.Complete(true);
             PumpFor(100);
-            Check(!window.FindControl<TextBlock>("AutoCloseCountdown").IsVisible,
+            Check(window.FindControl<SourceGit.Views.OperationProgress>("ProgressView").CloseSeconds == 0,
                 "Success never auto-closes the logs while another action is still running");
             running.Complete(false);
         }

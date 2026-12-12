@@ -29,11 +29,17 @@
       </Button>
     </Grid>
 
-    <TextBlock Grid.Row="1"
-               Margin="0,6,0,0"
-               Foreground="{DynamicResource Brush.FG2}"
-               FontStyle="Italic"
-               Text="{Binding Description}"/>
+    <Grid Grid.Row="1">
+      <TextBlock Margin="0,6,0,0" Foreground="{DynamicResource Brush.FG2}" FontStyle="Italic"
+                 Text="{Binding Description}" IsVisible="{Binding Log, Converter={x:Static ObjectConverters.IsNull}}"/>
+      <v:OperationProgress x:Name="ProgressView" Log="{Binding Log}" Title="{Binding Title}"
+                           RepositoryName="{Binding ProgressRepositoryName}" RepositoryPath="{Binding ProgressRepositoryPath}"
+                           OutputLine="{Binding ProgressDescription}" CompletedCount="{Binding ProgressCompletedCount}"
+                           TotalCount="{Binding ProgressTotalCount}" IsIndeterminate="{Binding IsProgressIndeterminate}"
+                           CloseSeconds="{Binding CloseSeconds}" ShowStopCountdownButton="True"
+                           IsVisible="{Binding Log, Converter={x:Static ObjectConverters.IsNotNull}}"
+                           LogRequested="OnOpenProgressLog" CloseRequested="OnManualClose" StopCountdownRequested="OnStopProgressCountdown"/>
+    </Grid>
 
     <Border Grid.Row="2"
             Margin="0,10,0,0"
@@ -628,14 +634,6 @@
       <StackPanel Grid.Column="1"
                   Orientation="Horizontal"
                   HorizontalAlignment="Right">
-      <Button Classes="flat primary"
-              Height="28"
-              Padding="10,0"
-              Cursor="Hand"
-              Content="Cancel"
-              Click="OnCancelOperation"
-              IsEnabled="{Binding CanCancelOperation}"/>
-
       <Button Classes="flat"
               Height="28"
               Margin="8,0,0,0"
@@ -644,15 +642,6 @@
               Content="Copy current command"
               Click="OnCopyCurrentCommand"
               IsEnabled="{Binding Log.LatestCommand, Converter={x:Static c:StringConverters.IsNotNullOrWhitespace}}"/>
-
-      <Button Classes="flat"
-              Height="28"
-              Margin="8,0,0,0"
-              Padding="10,0"
-              Cursor="Hand"
-              Content="Close immediately"
-              Click="OnCloseImmediately"
-              IsVisible="{Binding CanStopCountdown, Converter={x:Static BoolConverters.Not}}"/>
 
       <Button Classes="flat"
               Height="28"

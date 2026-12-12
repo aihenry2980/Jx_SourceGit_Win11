@@ -50,7 +50,7 @@ internal static partial class Program
             delete.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             Check(repo.Logs.Contains(running), "The deletion handler also guards against a stale menu click");
             menu.Close();
-            var cancelButton = window.FindControl<Button>("CancelTaskButton");
+            var cancelButton = window.FindControl<SourceGit.Views.OperationProgress>("ProgressView").FindControl<Button>("OperationCancelButton");
             Check(cancelButton.IsEnabled && cancelButton.Classes.Contains("primary") && !window.FindControl<Button>("ClearCompletedButton").Classes.Contains("primary"),
                 "Cancel is prominent while log cleanup is secondary");
             cancelButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

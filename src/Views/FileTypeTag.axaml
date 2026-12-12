@@ -4,7 +4,7 @@
              xmlns:c="using:SourceGit.Converters"
              x:Class="SourceGit.Views.FileTypeTag" x:Name="ThisControl"
              HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False">
-  <Border Classes="file_type_tag" Height="18" MaxWidth="96" Padding="4,0" CornerRadius="3"
+  <Border Classes="chip file_type_tag" Height="18" MaxWidth="96"
           HorizontalAlignment="Left" VerticalAlignment="Center">
     <Border.Background>
       <MultiBinding Converter="{x:Static c:PathConverters.FileTypeBackground}">

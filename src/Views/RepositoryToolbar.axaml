@@ -13,22 +13,6 @@
     <ResourceDictionary>
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
-          <LinearGradientBrush x:Key="Toolbar.Button.Face" StartPoint="0%,0%" EndPoint="0%,100%">
-            <GradientStop Offset="0" Color="#FFFFFF"/>
-            <GradientStop Offset="0.45" Color="#F5F7FA"/>
-            <GradientStop Offset="1" Color="#DFE4EA"/>
-          </LinearGradientBrush>
-          <LinearGradientBrush x:Key="Toolbar.Button.Hover" StartPoint="0%,0%" EndPoint="0%,100%">
-            <GradientStop Offset="0" Color="#FFFFFF"/>
-            <GradientStop Offset="1" Color="#E4EDF6"/>
-          </LinearGradientBrush>
-          <LinearGradientBrush x:Key="Toolbar.Button.Pressed" StartPoint="0%,0%" EndPoint="0%,100%">
-            <GradientStop Offset="0" Color="#CBD3DD"/>
-            <GradientStop Offset="1" Color="#EDF1F5"/>
-          </LinearGradientBrush>
-          <SolidColorBrush x:Key="Toolbar.Button.Edge" Color="#A9B1BB"/>
-          <SolidColorBrush x:Key="Toolbar.Button.Bevel" Color="#DFFFFFFF"/>
-          <SolidColorBrush x:Key="Toolbar.Button.Disabled" Color="#E9ECF0"/>
           <SolidColorBrush x:Key="Toolbar.Fetch" Color="#2563EB"/>
           <SolidColorBrush x:Key="Toolbar.Fetch.BusyLow" Color="#182563EB"/>
           <SolidColorBrush x:Key="Toolbar.Fetch.BusyHigh" Color="#662563EB"/>
@@ -43,22 +27,6 @@
           <SolidColorBrush x:Key="Toolbar.Actions" Color="#8C4E84"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
-          <LinearGradientBrush x:Key="Toolbar.Button.Face" StartPoint="0%,0%" EndPoint="0%,100%">
-            <GradientStop Offset="0" Color="#555D67"/>
-            <GradientStop Offset="0.45" Color="#414851"/>
-            <GradientStop Offset="1" Color="#30363E"/>
-          </LinearGradientBrush>
-          <LinearGradientBrush x:Key="Toolbar.Button.Hover" StartPoint="0%,0%" EndPoint="0%,100%">
-            <GradientStop Offset="0" Color="#687481"/>
-            <GradientStop Offset="1" Color="#414C59"/>
-          </LinearGradientBrush>
-          <LinearGradientBrush x:Key="Toolbar.Button.Pressed" StartPoint="0%,0%" EndPoint="0%,100%">
-            <GradientStop Offset="0" Color="#242A31"/>
-            <GradientStop Offset="1" Color="#424B56"/>
-          </LinearGradientBrush>
-          <SolidColorBrush x:Key="Toolbar.Button.Edge" Color="#161B21"/>
-          <SolidColorBrush x:Key="Toolbar.Button.Bevel" Color="#807A8796"/>
-          <SolidColorBrush x:Key="Toolbar.Button.Disabled" Color="#343A42"/>
           <SolidColorBrush x:Key="Toolbar.Fetch" Color="#80ADFF"/>
           <SolidColorBrush x:Key="Toolbar.Fetch.BusyLow" Color="#2080ADFF"/>
           <SolidColorBrush x:Key="Toolbar.Fetch.BusyHigh" Color="#6680ADFF"/>
@@ -79,7 +47,7 @@
                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="4">
           <Grid>
             <Border x:Name="ToolbarButtonBevel" CornerRadius="3" BorderThickness="1,1,0,0"
-                    BorderBrush="{DynamicResource Toolbar.Button.Bevel}" IsHitTestVisible="False"/>
+                    BorderBrush="{DynamicResource Button.Surface.Bevel}" IsHitTestVisible="False"/>
             <ContentPresenter x:Name="PART_ContentPresenter" Background="Transparent"
                               Padding="{TemplateBinding Padding}"
                               HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
@@ -132,29 +100,32 @@
       <Setter Property="CornerRadius" Value="4"/>
     </Style>
     <Style Selector=":is(Button).toolbar_button, :is(Button).toolbar_aux">
-      <Setter Property="Background" Value="{DynamicResource Toolbar.Button.Face}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource Toolbar.Button.Edge}"/>
+      <Setter Property="Background" Value="{DynamicResource Button.Surface.Face}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Button.Surface.Edge}"/>
       <Setter Property="Template" Value="{StaticResource Toolbar.Button.Template}"/>
     </Style>
     <Style Selector=":is(Button).toolbar_button /template/ Border#ToolbarButtonShell, :is(Button).toolbar_aux /template/ Border#ToolbarButtonShell">
-      <Setter Property="BoxShadow" Value="0 1 2 0 #40000000"/>
+      <Setter Property="BoxShadow" Value="{DynamicResource Button.Shadow.Rest}"/>
     </Style>
     <Style Selector=":is(Button).toolbar_button /template/ ContentPresenter#PART_ContentPresenter, :is(Button).toolbar_aux /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Opacity" Value="1"/>
     </Style>
     <Style Selector=":is(Button).toolbar_button:pointerover, :is(Button).toolbar_aux:pointerover">
-      <Setter Property="Background" Value="{DynamicResource Toolbar.Button.Hover}"/>
+      <Setter Property="Background" Value="{DynamicResource Button.Surface.Hover}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
+    </Style>
+    <Style Selector=":is(Button).toolbar_button:pointerover /template/ Border#ToolbarButtonShell, :is(Button).toolbar_aux:pointerover /template/ Border#ToolbarButtonShell">
+      <Setter Property="BoxShadow" Value="{DynamicResource Button.Shadow.Hover}"/>
     </Style>
     <Style Selector=":is(Button).toolbar_button:focus-visible, :is(Button).toolbar_aux:focus-visible">
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
     </Style>
     <Style Selector=":is(Button).toolbar_button:pressed, :is(Button).toolbar_aux:pressed, :is(Button).toolbar_aux:checked">
-      <Setter Property="Background" Value="{DynamicResource Toolbar.Button.Pressed}"/>
+      <Setter Property="Background" Value="{DynamicResource Button.Surface.Pressed}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
     </Style>
     <Style Selector=":is(Button).toolbar_button:pressed /template/ Border#ToolbarButtonShell, :is(Button).toolbar_aux:pressed /template/ Border#ToolbarButtonShell, :is(Button).toolbar_aux:checked /template/ Border#ToolbarButtonShell">
-      <Setter Property="BoxShadow" Value="inset 0 1 2 0 #40000000"/>
+      <Setter Property="BoxShadow" Value="{DynamicResource Button.Shadow.Pressed}"/>
     </Style>
     <Style Selector=":is(Button).toolbar_button:pressed /template/ ContentPresenter#PART_ContentPresenter, :is(Button).toolbar_aux:pressed /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="RenderTransform" Value="translate(0px,1px)"/>
@@ -163,8 +134,8 @@
       <Setter Property="Background" Value="Transparent"/>
     </Style>
     <Style Selector=":is(Button).toolbar_button:disabled, :is(Button).toolbar_aux:disabled">
-      <Setter Property="Background" Value="{DynamicResource Toolbar.Button.Disabled}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource Toolbar.Button.Edge}"/>
+      <Setter Property="Background" Value="{DynamicResource Button.Surface.Disabled}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Button.Surface.Edge}"/>
     </Style>
     <Style Selector=":is(Button).toolbar_button:disabled /template/ ContentPresenter#PART_ContentPresenter, :is(Button).toolbar_aux:disabled /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Opacity" Value="0.4"/>
@@ -257,53 +228,11 @@
         </StackPanel>
       </Button>
 
-      <Button x:Name="LogsButton" Classes="icon_button toolbar_button inspection" Width="44" Click="OpenGitLogs" ContextRequested="OnLogsContextRequested" PointerPressed="OnLogsPointerPressed">
-        <ToolTip.Tip>
-          <StackPanel Orientation="Vertical">
-            <TextBlock Text="View SourceGit command logs and operation history for this repository." TextWrapping="Wrap" MaxWidth="420"/>
-            <TextBlock Classes="small" Margin="0,4,0,0" Text="Example: Inspect recent fetch/pull/rebase commands and copy error output for troubleshooting." Foreground="{DynamicResource Brush.FG2}" TextWrapping="Wrap" MaxWidth="420"/>
-            <TextBlock Classes="small italic" Margin="0,2,0,0" Text="Shortcut: Ctrl+Alt+L." Foreground="{DynamicResource Brush.FG2}"/>
-          </StackPanel>
-        </ToolTip.Tip>
-
-        <StackPanel Orientation="Vertical" Spacing="1" HorizontalAlignment="Center">
-          <Path Width="14" Height="14" Margin="0,1,0,0" HorizontalAlignment="Center" Data="{StaticResource Icons.Logs}"/>
-          <TextBlock Classes="toolbar_label" Text="Logs"/>
-        </StackPanel>
-      </Button>
       <Button Width="0" Height="0" Click="OpenGitLogs" IsVisible="False" HotKey="{OnPlatform Ctrl+Alt+L, macOS=⌘+⌥+L}"/>
 
       <Button Width="0" Height="0" Click="OpenMemoryProfilerByHotKey" IsVisible="False" HotKey="Ctrl+Alt+M"/>
       <Button Width="0" Height="0" Click="OpenCpuProfilerByHotKey" IsVisible="False" HotKey="Ctrl+Alt+Shift+M"/>
-      <Button Classes="icon_button toolbar_button inspection" Width="44" Click="OpenStatistics">
-        <ToolTip.Tip>
-          <StackPanel Orientation="Vertical">
-            <TextBlock Text="Show repository statistics such as commit activity and contributor trends." TextWrapping="Wrap" MaxWidth="420"/>
-            <TextBlock Classes="small" Margin="0,4,0,0" Text="Example: Compare activity between branches or identify busiest commit periods." Foreground="{DynamicResource Brush.FG2}" TextWrapping="Wrap" MaxWidth="420"/>
-            <TextBlock Classes="small italic" Margin="0,2,0,0" Text="Shortcut: Ctrl+Alt+I." Foreground="{DynamicResource Brush.FG2}"/>
-          </StackPanel>
-        </ToolTip.Tip>
-
-        <StackPanel Orientation="Vertical" Spacing="1" HorizontalAlignment="Center">
-          <Path Width="13" Height="13" HorizontalAlignment="Center" Data="{StaticResource Icons.Statistics}"/>
-          <TextBlock Classes="toolbar_label" Text="Stats"/>
-        </StackPanel>
-      </Button>
       <Button Width="0" Height="0" Click="OpenStatistics" IsVisible="False" HotKey="{OnPlatform Ctrl+Alt+I, macOS=⌘+⌥+I}"/>
-
-      <Button Classes="icon_button toolbar_button inspection" Width="60" Click="CompareWithOtherRepo">
-        <ToolTip.Tip>
-          <StackPanel Orientation="Vertical">
-            <TextBlock Text="Compare this repo with another open repo on the same remote URL but a different checked-out branch." TextWrapping="Wrap" MaxWidth="420"/>
-            <TextBlock Classes="small" Margin="0,4,0,0" Text="Shows changed files plus submodule SHA differences between the two current branch tips." Foreground="{DynamicResource Brush.FG2}" TextWrapping="Wrap" MaxWidth="420"/>
-          </StackPanel>
-        </ToolTip.Tip>
-
-        <StackPanel Orientation="Vertical" Spacing="1" HorizontalAlignment="Center">
-          <Path Width="14" Height="14" HorizontalAlignment="Center" Data="{StaticResource Icons.Compare}"/>
-          <TextBlock Classes="toolbar_label" Text="Compare"/>
-        </StackPanel>
-      </Button>
 
       <Button x:Name="FindBranchesRecursivelyButton" Classes="icon_button toolbar_button inspection" Width="64"
               Click="OnFindBranchesRecursively" ToolTip.Tip="{DynamicResource Text.FindBranchesRecursively.Title}">
@@ -492,34 +421,6 @@
           </StackPanel>
         </Button>
 
-        <!-- Pull scope: top repository only -->
-        <Button x:Name="PullTopRepositoryButton"
-                Classes="icon_button toolbar_button"
-                AutomationProperties.Name="Pull top repository only"
-                Width="76"
-                Margin="0"
-                Tapped="PullTopRepository"
-                Tag="Pull"
-                ContextRequested="OnToolbarGitButtonContextRequested"
-                PointerPressed="OnToolbarGitButtonPointerPressed"
-                IsVisible="{Binding !IsBare}"
-                IsEnabled="{Binding !IsBare}">
-          <ToolTip.Tip>
-            <StackPanel Orientation="Vertical">
-              <TextBlock Text="Pull remote changes into the current branch of the top repository only." TextWrapping="Wrap" MaxWidth="680"/>
-              <TextBlock Classes="small" Margin="0,4,0,0" Text="Runs immediately without opening pull options. Submodule working trees are left untouched." Foreground="{DynamicResource Brush.FG2}" TextWrapping="Wrap" MaxWidth="680"/>
-              <TextBlock Classes="tooltip_cmd" Margin="0,4,0,0" Text="git pull --verbose --progress --no-recurse-submodules --no-rebase &lt;remote&gt; &lt;branch&gt;"/>
-              <TextBlock Classes="small italic" Margin="0,2,0,0" Text="Shortcut: Ctrl+Shift+Down." Foreground="{DynamicResource Brush.FG2}"/>
-            </StackPanel>
-          </ToolTip.Tip>
-
-          <StackPanel Orientation="Vertical" Spacing="1" HorizontalAlignment="Center">
-            <Grid Width="24" Height="24">
-              <Path Width="18" Height="18" Fill="{DynamicResource Brush.Accent}" Data="{StaticResource Icons.Home}"/>
-            </Grid>
-            <TextBlock Classes="toolbar_label" FontWeight="SemiBold" Text="Pull Top"/>
-          </StackPanel>
-        </Button>
         <Button Width="0" Height="0" Click="PullDirectlyByHotKey" IsVisible="False" IsEnabled="{Binding !IsBare}" HotKey="{OnPlatform Ctrl+Shift+Down, macOS=⌘+Shift+Down}"/>
 
         <!-- Pull scope: top repository followed by recursive submodule update -->
@@ -610,7 +511,7 @@
       <Button x:Name="UpdateSubmodulesRecursivelyButton"
               Classes="icon_button toolbar_button"
               AutomationProperties.Name="Update submodules to recorded commits"
-              Width="100"
+              Width="86"
               Margin="0"
               Tapped="UpdateSubmodulesRecursively"
               Tag="UpdateSubmodulesRecursively"

@@ -75,6 +75,13 @@ namespace SourceGit.Views
             e.Handled = true;
         }
 
+        private async void OnOpenPopupLog(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is ViewModels.LauncherPage { Data: ViewModels.Repository repo } && sender is OperationProgress progress)
+                await this.ShowDialogAsync(new ViewModels.ViewLogs(repo) { SelectedLog = progress.Log });
+            e.Handled = true;
+        }
+
         private void OnMaskClicked(object sender, PointerPressedEventArgs e)
         {
             OnPopupCancel(sender, e);

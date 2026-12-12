@@ -1,0 +1,39 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <LinearGradientBrush x:Key="Button.Surface.Face" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Offset="0" Color="#FFFFFF"/><GradientStop Offset="0.45" Color="#F5F7FA"/><GradientStop Offset="1" Color="#DFE4EA"/>
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="Button.Surface.Hover" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Offset="0" Color="#FFFFFF"/><GradientStop Offset="1" Color="#E4EDF6"/>
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="Button.Surface.Pressed" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Offset="0" Color="#CBD3DD"/><GradientStop Offset="1" Color="#EDF1F5"/>
+      </LinearGradientBrush>
+      <SolidColorBrush x:Key="Button.Surface.Edge" Color="#A9B1BB"/>
+      <SolidColorBrush x:Key="Button.Surface.Bevel" Color="#DFFFFFFF"/>
+      <SolidColorBrush x:Key="Button.Surface.Disabled" Color="#E9ECF0"/>
+      <SolidColorBrush x:Key="Operation.Surface.Background" Color="#D9FFFFFF"/>
+      <SolidColorBrush x:Key="Operation.Surface.PulseTint" Color="#3887DF"/>
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <LinearGradientBrush x:Key="Button.Surface.Face" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Offset="0" Color="#555D67"/><GradientStop Offset="0.45" Color="#414851"/><GradientStop Offset="1" Color="#30363E"/>
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="Button.Surface.Hover" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Offset="0" Color="#687481"/><GradientStop Offset="1" Color="#414C59"/>
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="Button.Surface.Pressed" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Offset="0" Color="#242A31"/><GradientStop Offset="1" Color="#424B56"/>
+      </LinearGradientBrush>
+      <SolidColorBrush x:Key="Button.Surface.Edge" Color="#161B21"/>
+      <SolidColorBrush x:Key="Button.Surface.Bevel" Color="#807A8796"/>
+      <SolidColorBrush x:Key="Button.Surface.Disabled" Color="#343A42"/>
+      <SolidColorBrush x:Key="Operation.Surface.Background" Color="#D92B2B2B"/>
+      <SolidColorBrush x:Key="Operation.Surface.PulseTint" Color="#1D66AB"/>
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+  <BoxShadows x:Key="Button.Shadow.Rest">0 1 2 0 #40000000</BoxShadows>
+  <BoxShadows x:Key="Button.Shadow.Hover">0 2 5 0 #50000000</BoxShadows>
+  <BoxShadows x:Key="Button.Shadow.Pressed">inset 0 1 2 0 #40000000</BoxShadows>
+</ResourceDictionary>

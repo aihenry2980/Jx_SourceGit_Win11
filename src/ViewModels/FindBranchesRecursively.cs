@@ -16,10 +16,15 @@ namespace SourceGit.ViewModels
     {
         public string RepositoryPath { get; init; }
         public string RelativePath { get; init; }
+        public string ParentRelativePath { get; init; }
+        public string NameInParent { get; init; }
+        public int Depth { get; init; }
+        public bool IsSubmodule => Depth > 0;
+        public Avalonia.Thickness HierarchyIndent => new(4 + Depth * 18, 2, 4, 2);
         public IReadOnlyList<string> Matches { get; init; } = [];
         public RepositoryBranchSearchState State { get; init; }
         public string Error { get; init; } = string.Empty;
-        public string RepositoryLabel => RelativePath == "." ? Path.GetFileName(RepositoryPath) : RelativePath;
+        public string RepositoryLabel => RelativePath == "." ? Path.GetFileName(RepositoryPath) : NameInParent ?? RelativePath;
         public string MatchingBranches => string.Join(Environment.NewLine, Matches);
         public string MatchPreview => string.IsNullOrEmpty(Error) ? string.Join(", ", Matches.Take(8)) + (Matches.Count > 8 ? " ..." : string.Empty) : Error;
         public bool HasDetail => HasMatch || !string.IsNullOrEmpty(Error);
@@ -108,8 +113,8 @@ namespace SourceGit.ViewModels
                     var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
                     var root = Path.GetFullPath(RepositoryPath).Replace('\\', '/').TrimEnd('/');
                     var visited = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
-                    var pending = new Stack<(string Path, string RelativePath)>();
-                    pending.Push((root, "."));
+                    var pending = new Stack<(string Path, string RelativePath, string Parent, string Name, int Depth)>();
+                    pending.Push((root, ".", null, null, 0));
                     while (pending.TryPop(out var target))
                     {
                         token.ThrowIfCancellationRequested();
@@ -127,7 +132,12 @@ namespace SourceGit.ViewModels
                             !Directory.Exists(target.Path) || (!File.Exists(marker) && !Directory.Exists(marker))))
                         {
                             skipped++;
-                            result = new() { RepositoryPath = target.Path, RelativePath = target.RelativePath, State = RepositoryBranchSearchState.Uninitialized };
+                            result = new()
+                            {
+                                RepositoryPath = target.Path, RelativePath = target.RelativePath,
+                                ParentRelativePath = target.Parent, NameInParent = target.Name, Depth = target.Depth,
+                                State = RepositoryBranchSearchState.Uninitialized,
+                            };
                         }
                         else
                         {
@@ -147,13 +157,14 @@ namespace SourceGit.ViewModels
                                 {
                                     var path = Path.GetFullPath(Path.Combine(target.Path, modules[i].Path)).Replace('\\', '/').TrimEnd('/');
                                     var relative = target.RelativePath == "." ? modules[i].Path : target.RelativePath + "/" + modules[i].Path;
-                                    pending.Push((path, relative));
+                                    pending.Push((path, relative, target.RelativePath, modules[i].Path, target.Depth + 1));
                                 }
                                 if (matches.Count > 0)
                                     matched++;
                                 result = new()
                                 {
                                     RepositoryPath = target.Path, RelativePath = target.RelativePath, Matches = matches,
+                                    ParentRelativePath = target.Parent, NameInParent = target.Name, Depth = target.Depth,
                                     State = matches.Count > 0 ? RepositoryBranchSearchState.Matched : RepositoryBranchSearchState.NotFound,
                                 };
                             }
@@ -163,6 +174,7 @@ namespace SourceGit.ViewModels
                                 result = new()
                                 {
                                     RepositoryPath = target.Path, RelativePath = target.RelativePath, State = RepositoryBranchSearchState.Failed,
+                                    ParentRelativePath = target.Parent, NameInParent = target.Name, Depth = target.Depth,
                                     Error = timeout.IsCancellationRequested ? App.Text("FindContainingBranches.TimedOut") : ex.Message,
                                 };
                             }

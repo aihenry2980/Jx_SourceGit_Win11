@@ -71,7 +71,7 @@ namespace SourceGit.Views
 
             _autoCloseCancellation?.Cancel();
             Root.Background = Brushes.Transparent;
-            AutoCloseCountdown.IsVisible = false;
+            ProgressView.CloseSeconds = 0;
 
             _watchedLog = log;
             if (_watchedLog != null)
@@ -111,14 +111,13 @@ namespace SourceGit.Views
             try
             {
                 var closeAt = DateTime.UtcNow.AddSeconds(10);
-                AutoCloseCountdown.IsVisible = true;
 
                 while (true)
                 {
                     if (DataContext is ViewModels.ViewLogs vm && vm.Logs.Any(task => !task.IsComplete))
                     {
                         Root.Background = Brushes.Transparent;
-                        AutoCloseCountdown.IsVisible = false;
+                        ProgressView.CloseSeconds = 0;
                         return;
                     }
 
@@ -126,21 +125,29 @@ namespace SourceGit.Views
                     if (remaining <= TimeSpan.Zero)
                         break;
 
-                    AutoCloseCountdown.Text = App.Text("ViewLogs.AutoClose", Math.Max(1, (int)Math.Ceiling(remaining.TotalSeconds)));
-                    Root.Background = new SolidColorBrush(Color.Parse("#664CAF50"));
+                    ProgressView.CloseSeconds = Math.Max(1, (int)Math.Ceiling(remaining.TotalSeconds));
+                    var tint = this.FindResource("Operation.Surface.PulseTint") as ISolidColorBrush;
+                    Root.Background = new SolidColorBrush(tint?.Color ?? Colors.Transparent, 0.18);
                     await Task.Delay(280, cancellation);
                     Root.Background = Brushes.Transparent;
                     await Task.Delay(420, cancellation);
                 }
 
-                AutoCloseCountdown.IsVisible = false;
+                ProgressView.CloseSeconds = 0;
                 Close();
             }
             catch (OperationCanceledException)
             {
                 Root.Background = Brushes.Transparent;
-                AutoCloseCountdown.IsVisible = false;
+                ProgressView.CloseSeconds = 0;
             }
+        }
+
+        private void OnStopProgressCountdown(object sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            _autoCloseCancellation?.Cancel();
+            ProgressView.CloseSeconds = 0;
+            e.Handled = true;
         }
 
         private void OnLogContextRequested(object sender, ContextRequestedEventArgs e)
@@ -212,14 +219,6 @@ namespace SourceGit.Views
         private void OnClose(object _, Avalonia.Interactivity.RoutedEventArgs e)
         {
             Close();
-            e.Handled = true;
-        }
-
-        private void OnCancelSelectedTask(object _, Avalonia.Interactivity.RoutedEventArgs e)
-        {
-            if (DataContext is ViewModels.ViewLogs { SelectedLog: { } log })
-                log.Cancel();
-
             e.Handled = true;
         }
 

@@ -83,7 +83,7 @@ internal static partial class Program
             Check(fetchButtons.SequenceEqual(new[] { "FetchButton", "FetchWithSubmodulesButton" }),
                 "Fetch group contains only standard Fetch and Fetch Subs, without a redundant All button");
             foreach (var (name, label) in new[] { ("FetchWithSubmodulesButton", "Fetch + Subs"),
-                ("FetchButton", "Fetch…"), ("PullButton", "Pull…"), ("PullTopRepositoryButton", "Pull Top"),
+                ("FetchButton", "Fetch…"), ("PullButton", "Pull…"),
                 ("PullWithSubmodulesButton", "Pull + Subs"), ("UpdateSubmodulesRecursivelyButton", "Update Subs") })
             {
                 var button = toolbar.FindControl<Button>(name);
@@ -122,7 +122,7 @@ internal static partial class Program
             window.Width = 920;
             window.Height = 160;
             PumpFor(150);
-            foreach (var name in new[] { "FetchButton", "FetchWithSubmodulesButton", "PullButton", "PullTopRepositoryButton",
+            foreach (var name in new[] { "FetchButton", "FetchWithSubmodulesButton", "PullButton",
                 "PullWithSubmodulesButton", "PullSubmoduleOptionsButton", "UpdateSubmodulesRecursivelyButton" })
             {
                 var button = toolbar.FindControl<Button>(name);
@@ -222,7 +222,7 @@ internal static partial class Program
             repo.IsRecursiveFetchProgressVisible = true;
             PumpFor(100);
             var popup = toolbar.FindControl<Popup>("RecursiveFetchProgressPopup");
-            var panel = toolbar.FindControl<SourceGit.Views.RecursiveFetchProgress>("FetchProgressPanel");
+            var panel = toolbar.FindControl<SourceGit.Views.RecursiveFetchProgress>("FetchProgressPanel").Progress;
             var surface = panel.FindControl<Border>("ProgressSurface");
             foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
             foreach (var width in new[] { 1280, 720 })
@@ -230,22 +230,22 @@ internal static partial class Program
                 Application.Current.RequestedThemeVariant = theme;
                 window.Width = width;
                 PumpFor(80);
-                Check(popup.IsOpen && ReferenceEquals(panel.FindControl<StackPanel>("ProgressDetails").DataContext, task), "Fetch progress opens below the toolbar without a modal window");
+                Check(popup.IsOpen && ReferenceEquals(panel.Log, task.Log), "Fetch progress opens below the toolbar without a modal window");
                 var background = (ISolidColorBrush)surface.Background;
                 Check(background.Color.A == 0xD9 && surface.Opacity == 1,
                     "Fetch surface uses a more transparent 85 percent background without fading text or controls");
-                var name = panel.FindControl<TextBlock>("FetchProgressRepositoryName");
-                var highlight = panel.FindControl<Border>("FetchProgressNameHighlight");
+                var name = panel.FindControl<TextBlock>("OperationRepositoryName");
+                var highlight = panel.FindControl<Border>("OperationNameHighlight");
                 Check(name.FontSize == 20 && name.FontWeight == FontWeight.Bold && name.Opacity == 1 &&
                     highlight.BorderThickness.Left == 3 && highlight.Background != null,
                     "Current repository name is large, bold and highlighted without losing text contrast");
-                Check(!panel.FindControl<TextBlock>("FetchProgressCountdown").IsEffectivelyVisible,
+                Check(!panel.FindControl<TextBlock>("OperationCountdown").IsEffectivelyVisible,
                     "Auto-close countdown stays hidden while fetch is running");
-                Check(panel.FindControl<TextBlock>("FetchProgressRepositoryName").Text == task.RepositoryName &&
-                    panel.FindControl<SelectableTextBlock>("FetchProgressRepositoryPath").Text == task.RepositoryPath &&
-                    panel.FindControl<TextBlock>("FetchProgressOutput").Text.Contains("42%"),
+                Check(panel.FindControl<TextBlock>("OperationRepositoryName").Text == task.RepositoryName &&
+                    panel.FindControl<SelectableTextBlock>("OperationRepositoryPath").Text == task.RepositoryPath &&
+                    panel.FindControl<TextBlock>("OperationOutput").Text.Contains("42%"),
                     "Floating progress shows current submodule name, selectable full path and actual Git output");
-                var bar = panel.FindControl<ProgressBar>("FetchProgressBar");
+                var bar = panel.FindControl<ProgressBar>("OperationProgressBar");
                 Check(!bar.IsIndeterminate && bar.Value == 12 && bar.Maximum == 30,
                     "Floating progress uses actual completed repository counts");
                 var topLeft = panel.TranslatePoint(default, window).Value;
@@ -261,11 +261,11 @@ internal static partial class Program
             task.Update("modules/auth | upstream", 13, 30);
             var previousSize = panel.Bounds.Size;
             PumpFor(30);
-            Check(panel.FindControl<TextBlock>("FetchProgressRepositoryName").Text == "modules/auth" &&
-                string.IsNullOrEmpty(panel.FindControl<TextBlock>("FetchProgressOutput").Text),
+            Check(panel.FindControl<TextBlock>("OperationRepositoryName").Text == "modules/auth" &&
+                string.IsNullOrEmpty(panel.FindControl<TextBlock>("OperationOutput").Text),
                 "Changing repository clears the previous transfer's output instead of showing stale progress");
             Check(panel.Bounds.Size == previousSize, "Clearing Git output between repositories does not resize the float");
-            panel.FindControl<Button>("FetchProgressCloseButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            panel.FindControl<Button>("OperationCloseButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             PumpFor(30);
             Check(!popup.IsOpen && task.IsRunning && !canceled, "Hiding the float leaves the background fetch running");
             repo.IsRecursiveFetchProgressVisible = true;
@@ -277,21 +277,26 @@ internal static partial class Program
             PumpFor(30);
             Check(popup.IsOpen, "Returning to a running repository restores its floating progress");
             task.Update("Discovering initialized nested submodules...", 0, 0);
-            Check(panel.FindControl<ProgressBar>("FetchProgressBar").IsIndeterminate,
+            Check(panel.FindControl<ProgressBar>("OperationProgressBar").IsIndeterminate,
                 "Discovery shows activity rather than a fabricated percentage before the repository total is known");
-            panel.FindControl<Button>("FetchProgressCancelButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            panel.FindControl<Button>("OperationCancelButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check(canceled && !task.CanCancel, "The float has a distinct cancel action with immediate feedback");
             log.Complete(false);
             PumpFor(30);
-            Check(!panel.FindControl<Button>("FetchProgressCancelButton").IsEffectivelyVisible, "Completed fetches do not offer a stale cancel action");
-            Check(!panel.FindControl<ProgressBar>("FetchProgressBar").IsIndeterminate,
+            Check(!panel.FindControl<Button>("OperationCancelButton").IsEffectivelyVisible, "Completed fetches do not offer a stale cancel action");
+            Check(!panel.FindControl<ProgressBar>("OperationProgressBar").IsIndeterminate,
                 "Canceling before discovery finishes also stops the indeterminate animation");
+            var successfulLog = repo.CreateLog("Successful fetch");
+            task = (RepositoryBackgroundTask)Invoke(repo, "TrackBackgroundTask", successfulLog);
+            typeof(Repository).GetProperty(nameof(Repository.RecursiveFetchTask)).SetValue(repo, task);
+            task.UpdateRepository("modules/auth", path + "/modules/auth", "upstream");
+            successfulLog.Complete(true);
             var autoClose = (Task)Invoke(repo, "HideRecursiveFetchProgressLaterAsync", task);
             PumpFor(30);
-            var countdown = panel.FindControl<TextBlock>("FetchProgressCountdown");
+            var countdown = panel.FindControl<TextBlock>("OperationCountdown");
             Check(repo.RecursiveFetchCloseSeconds == 3 && countdown.IsEffectivelyVisible && countdown.Text == "Closing in 3s",
                 "Finished progress immediately shows a visible three-second auto-close countdown");
-            Check(countdown.FontSize == 20 && countdown.FontWeight == FontWeight.Bold && surface.Classes.Contains("fetch_completion"),
+            Check(countdown.FontSize == 20 && countdown.FontWeight == FontWeight.Bold && panel.CloseSeconds > 0,
                 "Countdown starts a completion pulse immediately and uses large bold text");
             var pulse = panel.FindControl<Border>("CompletionPulse");
             var beforePulse = pulse.Opacity;
@@ -318,7 +323,7 @@ internal static partial class Program
             PumpFor(30);
             Check(repo.RecursiveFetchCloseSeconds == 0 && !countdown.IsEffectivelyVisible && popup.IsOpen && nextTask.IsRunning,
                 "Starting a new fetch clears the countdown and prevents the previous timer from closing it");
-            Check(!surface.Classes.Contains("fetch_completion") && pulse.Opacity == 0 && ((ISolidColorBrush)surface.Background).Color.A == 0xD9,
+            Check(panel.CloseSeconds == 0 && pulse.Opacity == 0 && ((ISolidColorBrush)surface.Background).Color.A == 0xD9,
                 "Starting a new fetch stops the completion animation and restores the normal translucent background");
         }
         finally
@@ -372,11 +377,12 @@ internal static partial class Program
                 "Recursive fetch counts top repository plus both submodules, retaining failed targets");
             Check(progress.Detail.Contains("2 succeeded") && progress.Detail.Contains("1 failed"), "Task summary distinguishes partial success");
             Check(progress.Log.Content.Split("=== Refresh history once ===").Length == 2, "Recursive fetch refreshes history once");
-            Check(repo.RecursiveFetchCloseSeconds == 3 && !repo.IsFetching, "Real fetch completion stops graph activity and starts the three-second auto-close countdown");
+            Check(repo.RecursiveFetchCloseSeconds == 0 && !repo.IsFetching && repo.IsRecursiveFetchProgressVisible,
+                "Failed fetch stops graph activity but keeps its progress visible without an auto-close countdown");
             PumpFor(3200);
-            Check(!repo.IsRecursiveFetchProgressVisible, "Completed floating progress closes after three seconds while failures remain in the task strip");
-            Check(closeSeconds.SequenceEqual(new[] { 3, 2, 1, 0 }) && repo.RecursiveFetchCloseSeconds == 0,
-                "Auto-close counts down every second and clears itself on dismissal");
+            Check(repo.IsRecursiveFetchProgressVisible, "Failed floating progress remains available until explicitly hidden");
+            Check(closeSeconds.Count == 0 && repo.RecursiveFetchCloseSeconds == 0,
+                "A failure never starts the success countdown");
             PumpFor(2000);
             Check(repo.BackgroundTasks.Contains(progress), "Failure stays visible beyond success auto-dismiss timeout");
 
@@ -392,6 +398,8 @@ internal static partial class Program
             Check(Git(bad, "rev-parse", "refs/remotes/origin/main") == Git(seed, "rev-parse", "HEAD"),
                 "Retried remote ref is actually updated");
             PumpFor(5200);
+            Check(closeSeconds.SequenceEqual(new[] { 3, 2, 1, 0 }) && !repo.IsRecursiveFetchProgressVisible,
+                "Successful retry counts down every second and automatically hides progress");
             Check(repo.BackgroundTasks.Count == 0, "Successful result automatically disappears after five seconds");
 
             var failureLog = repo.CreateLog("Failure to dismiss");

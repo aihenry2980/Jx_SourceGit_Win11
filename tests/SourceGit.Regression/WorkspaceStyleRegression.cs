@@ -125,7 +125,7 @@ internal static partial class Program
                 var localChanges = nav.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == SourceGit.App.Text("WorkingCopy"));
                 Check(localChanges.TextLayout.Width <= localChanges.Bounds.Width + 1 && !localChanges.TextLayout.TextLines.Any(l => l.HasCollapsed),
                     "Local Changes title is no longer squeezed by the secondary action row");
-                foreach (var name in new[] { "FetchButton", "FetchWithSubmodulesButton", "PullButton", "PullTopRepositoryButton", "PullWithSubmodulesButton", "UpdateSubmodulesRecursivelyButton" })
+                foreach (var name in new[] { "FetchButton", "FetchWithSubmodulesButton", "PullButton", "PullWithSubmodulesButton", "UpdateSubmodulesRecursivelyButton" })
                 {
                     var button = toolbar.FindControl<Button>(name);
                     var pos = button.TranslatePoint(default, layout).Value;

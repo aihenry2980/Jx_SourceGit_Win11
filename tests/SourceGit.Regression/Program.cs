@@ -84,6 +84,28 @@ internal static partial class Program
             return;
         }
 
+        if (args is ["--toolbar-compaction"])
+        {
+            TestToolbarCompaction();
+            Console.WriteLine($"PASS: {_checks} toolbar compaction checks. Isolated data and previews: {_root}");
+            return;
+        }
+
+        if (args is ["--design-consistency"])
+        {
+            TestDesignConsistency();
+            Console.WriteLine($"PASS: {_checks} design consistency checks. Isolated data and previews: {_root}");
+            return;
+        }
+
+        if (args is ["--chip-taxonomy"])
+        {
+            TestChipTaxonomy();
+            TestCommitMenuChips();
+            Console.WriteLine($"PASS: {_checks} chip taxonomy checks. Isolated data and previews: {_root}");
+            return;
+        }
+
         if (args is ["--crash-safety"])
         {
             TestCrashSafety();
@@ -371,6 +393,9 @@ internal static partial class Program
         TestUpstreamBranchPinningMerge();
         TestRaisedToolbar();
         TestDailyGui();
+        TestToolbarCompaction();
+        TestDesignConsistency();
+        TestChipTaxonomy();
         TestBranchLabels();
         TestAppearanceAndTerminal();
         TestCheckoutChoicesAndFileTags();
@@ -829,6 +854,7 @@ internal static partial class Program
             var view = new SourceGit.Views.Histories { DataContext = repo.Histories };
             var menu = (ContextMenu)Invoke(view, "CreateContextMenuForSingleCommit", repo, commit, false, null);
             var panel = new StackPanel { Background = Brushes.White, Margin = new Thickness(16), Spacing = 12 };
+            var shaChips = new List<Border>();
             foreach (var key in new[] { "CommitCM.CherryPick", "CommitCM.Revert", "CommitCM.Checkout" })
             {
                 var action = SourceGit.App.Text(key).TrimEnd('.', '\u2026');
@@ -839,17 +865,22 @@ internal static partial class Program
                 var label = (TextBlock)chip.Child;
                 Check(label.Text == sha[..10], key + " shows the selected commit SHA in a chip");
                 Check(ToolTip.GetTip(chip)?.ToString() == sha, key + " exposes the full SHA in a tooltip");
-                var background = ((ISolidColorBrush)chip.Background).Color;
-                Check(background.R > 0xC0 && Math.Abs(background.R - background.B) < 15,
-                    key + " uses a pale silver background");
+                shaChips.Add(chip);
                 var row = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 10, Height = 36 };
-                row.Children.Add((Control)item.Icon);
+                var icon = (Control)item.Icon;
+                item.Header = null;
+                item.Icon = null;
+                row.Children.Add(icon);
                 row.Children.Add(header);
                 panel.Children.Add(row);
             }
             var window = new Window { Width = 640, Height = 200, Content = panel };
             window.Show();
             PumpFor(200);
+            foreach (var chip in shaChips)
+                Check(chip.Background is ISolidColorBrush background &&
+                    background.Color == ((ISolidColorBrush)window.FindResource(window.ActualThemeVariant, "Chip.SHA.Background")).Color,
+                    "Commit action SHA chips share the theme-aware silver background");
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             using var frame = window.CaptureRenderedFrame();
             Check(frame != null, "Commit action SHA chips render");

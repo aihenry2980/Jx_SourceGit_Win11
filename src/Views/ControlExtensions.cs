@@ -63,6 +63,44 @@ namespace SourceGit.Views
             return null;
         }
 
+        public static Border CreateBranchChip(string name, uint color, double maxWidth = 300)
+        {
+            var identityColor = Color.FromUInt32(color);
+            color = Color.FromRgb(identityColor.R, identityColor.G, identityColor.B).ToUInt32();
+            var chip = new Border
+            {
+                Classes = { "chip", "branch_chip" },
+                Background = new SolidColorBrush(Color.FromUInt32(color)),
+                BorderBrush = new SolidColorBrush(Color.FromUInt32(color)),
+                Child = new TextBlock
+                {
+                    Text = name,
+                    MaxWidth = maxWidth,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    Foreground = Converters.CommitConverters.GetAccentForeground(color),
+                    VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+                },
+            };
+            ToolTip.SetTip(chip, name);
+            return chip;
+        }
+
+        public static Border CreateShaChip(string sha, int displayLength = 10)
+        {
+            var chip = new Border
+            {
+                Classes = { "chip", "sha_chip" },
+                Child = new TextBlock
+                {
+                    Text = sha[..Math.Min(sha.Length, displayLength)],
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+                },
+            };
+            ToolTip.SetTip(chip, sha);
+            return chip;
+        }
+
         public static MenuItem CreateCopyBranchNameMenuItem(this Control control, Models.Branch branch, uint branchColor = 0)
         {
             if (branchColor == 0 && control.DataContext is ViewModels.Repository repository)
@@ -80,15 +118,9 @@ namespace SourceGit.Views
             };
             var label = new TextBlock { Text = App.Text("BranchCM.CopyName"), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
             label.Bind(TextBlock.ForegroundProperty, new Avalonia.Data.Binding(nameof(MenuItem.Foreground)) { Source = copy });
-            var preview = new TextBlock
-            {
-                Text = name,
-                Classes = { "branch_name_preview" },
-                MaxWidth = 360,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                FontFamily = control.FindResource("Fonts.Monospace") as FontFamily ?? FontFamily.Default,
-                Foreground = Converters.CommitConverters.GetAccentForeground(branchColor),
-            };
+            var previewFrame = CreateBranchChip(name, branchColor, 360);
+            var preview = (TextBlock)previewFrame.Child;
+            preview.Classes.Add("branch_name_preview");
             var prefix = branch.IsLocal ? "origin/" : branch.Remote + "/";
             var prefixedName = prefix + name;
             var copyWithRemote = new Button
@@ -126,16 +158,6 @@ namespace SourceGit.Views
                 e.Handled = true;
                 await control.CopyTextAsync(prefixedName);
                 copy.GetLogicalAncestors().OfType<ContextMenu>().FirstOrDefault()?.Close();
-            };
-            var previewFrame = new Border
-            {
-                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
-                Padding = new Thickness(6, 1),
-                CornerRadius = new CornerRadius(3),
-                BorderThickness = new Thickness(1),
-                BorderBrush = new SolidColorBrush(color),
-                Background = new SolidColorBrush(color),
-                Child = preview,
             };
             Grid.SetColumn(previewFrame, 1);
             Grid.SetColumn(copyWithRemote, 2);
@@ -204,7 +226,7 @@ namespace SourceGit.Views
             };
             var scope = new Border
             {
-                Classes = { "branch_delete_scope", branch.IsLocal ? "local" : "remote" },
+                Classes = { "chip", "status_chip", "branch_delete_scope", branch.IsLocal ? "local" : "remote" },
                 Padding = new Thickness(6, 1),
                 CornerRadius = new CornerRadius(3),
                 BorderThickness = new Thickness(1),

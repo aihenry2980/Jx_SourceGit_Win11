@@ -45,6 +45,8 @@ namespace SourceGit.Views
             if (DataContext is ViewModels.ToolbarRecursiveOperation vm)
             {
                 vm.PropertyChanged -= OnViewModelPropertyChanged;
+                vm.KeepWindowOpen = true;
+                vm.StopCountdown();
                 vm.Cleanup();
             }
 
@@ -76,28 +78,6 @@ namespace SourceGit.Views
         private void OnCancel(object sender, RoutedEventArgs e)
         {
             Close();
-            e.Handled = true;
-        }
-
-        private void OnCancelOperation(object sender, RoutedEventArgs e)
-        {
-            if (DataContext is ViewModels.ToolbarRecursiveOperation vm)
-                vm.CancelOperation();
-
-            e.Handled = true;
-        }
-
-        private void OnCloseImmediately(object sender, RoutedEventArgs e)
-        {
-            Close();
-            e.Handled = true;
-        }
-
-        private void OnStopCountdown(object sender, RoutedEventArgs e)
-        {
-            if (DataContext is ViewModels.ToolbarRecursiveOperation vm)
-                vm.StopCountdown();
-
             e.Handled = true;
         }
 

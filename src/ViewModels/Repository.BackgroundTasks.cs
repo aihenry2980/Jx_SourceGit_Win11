@@ -45,7 +45,7 @@ namespace SourceGit.ViewModels
 
                 var active = await Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    if (!ReferenceEquals(RecursiveFetchTask, task) || task.IsRunning)
+                    if (!ReferenceEquals(RecursiveFetchTask, task) || task.IsRunning || !task.Log.IsSuccessful)
                         return false;
 
                     RecursiveFetchCloseSeconds = seconds;

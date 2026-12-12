@@ -440,7 +440,8 @@ namespace SourceGit.Views
         {
             base.OnPropertyChanged(change);
 
-            if (change.Property == FontFamilyProperty ||
+            if (change.Property.Name == nameof(ActualThemeVariant) ||
+                change.Property == FontFamilyProperty ||
                 change.Property == FontSizeProperty ||
                 change.Property == ForegroundProperty ||
                 change.Property == UseGraphColorProperty ||
@@ -721,8 +722,11 @@ namespace SourceGit.Views
                             geo = this.FindResource("Icons.Submodule") as StreamGeometry;
                             break;
                         case Models.DecoratorType.Tag:
-                            item.Brush = this.FindResource("Brush.BG2") as IBrush ?? Brushes.Transparent;
-                            item.BorderBrush = this.FindResource("Brush.Border2") as IBrush ?? Brushes.Gray;
+                            item.Brush = this.FindResource(ActualThemeVariant, "Chip.Tag.Background") as IBrush ?? Brushes.LightGoldenrodYellow;
+                            item.BorderBrush = this.FindResource(ActualThemeVariant, "Chip.Tag.Border") as IBrush ?? Brushes.DarkGoldenrod;
+                            item.LabelBrush = this.FindResource(ActualThemeVariant, "Chip.Tag.Foreground") as IBrush ?? Brushes.Black;
+                            item.IconBrush = item.LabelBrush;
+                            item.Label.SetForegroundBrush(item.LabelBrush);
                             item.UseSolidBackground = true;
                             geo = this.FindResource("Icons.Tag") as StreamGeometry;
                             break;

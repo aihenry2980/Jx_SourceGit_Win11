@@ -15,7 +15,7 @@
                     MinWidth="620" MinHeight="320"
                     CanResize="True"
                     WindowStartupLocation="CenterOwner">
-  <Grid x:Name="Root" RowDefinitions="Auto,*,Auto">
+  <Grid x:Name="Root" RowDefinitions="Auto,Auto,*,Auto">
     <!-- TitleBar -->
     <Grid Grid.Row="0" Height="28" IsVisible="{Binding !#ThisControl.UseSystemWindowFrame}">
       <Border Background="{DynamicResource Brush.TitleBar}"
@@ -38,8 +38,12 @@
                         IsVisible="{OnPlatform True, macOS=False}"/>
     </Grid>
 
+    <v:OperationProgress x:Name="ProgressView" Grid.Row="1" Log="{Binding SelectedLog}" Title="{Binding SelectedLog.Name}"
+                         RepositoryName="{Binding SelectedLog.RepositoryName}" RepositoryPath="{Binding SelectedLog.RepositoryPath}"
+                         ShowLogButton="False" ShowStopCountdownButton="True" CloseRequested="OnClose" StopCountdownRequested="OnStopProgressCountdown"
+                         IsVisible="{Binding SelectedLog, Converter={x:Static ObjectConverters.IsNotNull}}"/>
     <!-- Body -->
-    <Grid Grid.Row="1" Margin="8">
+    <Grid Grid.Row="2" Margin="8">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="300" MaxWidth="500" MinWidth="250"/>
         <ColumnDefinition Width="4"/>
@@ -176,13 +180,7 @@
       </Border>
     </Grid>
 
-    <StackPanel Grid.Row="2" Margin="8,0,8,8" Spacing="6">
-      <TextBlock x:Name="AutoCloseCountdown"
-                 HorizontalAlignment="Right"
-                 TextWrapping="Wrap"
-                 FontWeight="Bold"
-                 Foreground="#FF2E7D32"
-                 IsVisible="False"/>
+    <StackPanel Grid.Row="3" Margin="8,0,8,8" Spacing="6">
       <WrapPanel HorizontalAlignment="Right" Orientation="Horizontal">
         <Button Classes="flat" Margin="4,2"
                 Content="{DynamicResource Text.ViewLogs.CopyCommand}"
@@ -195,14 +193,6 @@
                 Command="{Binding ClearAll}"
                 IsEnabled="{Binding Logs.Count, Converter={x:Static c:IntConverters.IsGreaterThanZero}}"/>
 
-        <Button x:Name="CancelTaskButton"
-                Classes="flat"
-                Classes.primary="{Binding SelectedLog.CanCancel}"
-                Margin="4,2"
-                Content="{DynamicResource Text.ViewLogs.CancelTask}"
-                Click="OnCancelSelectedTask"
-                IsEnabled="{Binding SelectedLog.CanCancel}"
-                ToolTip.Tip="{DynamicResource Text.ViewLogs.CancelTask}"/>
         <Button Classes="flat" Margin="4,2"
                 Content="{DynamicResource Text.Close}"
                 Click="OnClose"/>

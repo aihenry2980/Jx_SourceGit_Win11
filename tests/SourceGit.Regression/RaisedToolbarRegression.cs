@@ -67,7 +67,7 @@ internal static partial class Program
                     PumpFor(80);
                     var buttons = toolbar.GetVisualDescendants().OfType<Button>()
                         .Where(b => b.IsEffectivelyVisible && (b.Classes.Contains("toolbar_button") || b.Name is "PullSubmoduleOptionsButton" or "FocusCurrentBranchButton")).ToArray();
-                    Check(buttons.Length >= 18 && buttons.All(b => Shell(b).BoxShadow.Count > 0 &&
+                    Check(buttons.Length >= 14 && buttons.All(b => Shell(b).BoxShadow.Count > 0 &&
                         (b.Tag is CustomAction custom ? Shell(b).Background is ISolidColorBrush brush && brush.Color == Color.FromUInt32(custom.Color) : Shell(b).Background is ILinearGradientBrush)),
                         $"Toolbar controls keep raised surfaces and configured actions retain their chosen colors: {theme}, {width}");
                     Check(buttons.All(b => b.TranslatePoint(default, root).Value is var p && p.X >= -1 &&

@@ -165,7 +165,7 @@ namespace SourceGit.ViewModels
         public int ToolbarCustomActionSlots
         {
             get => _toolbarCustomActionSlots;
-            set => SetProperty(ref _toolbarCustomActionSlots, Math.Clamp(value, 1, 5));
+            set => SetProperty(ref _toolbarCustomActionSlots, Math.Clamp(value, 0, 5));
         }
 
         public bool SetUserAvatar(string email, string file)

@@ -147,6 +147,20 @@ namespace SourceGit.Views
 
         private void OnMainMenuOpened(object sender, EventArgs e)
         {
+            var activeRepo = (DataContext as ViewModels.Launcher)?.ActivePage?.Data as ViewModels.Repository;
+            RepositoryLogsMenu.Items.Clear();
+            RepositoryCompareMenu.Items.Clear();
+            RepositoryLogsMenu.IsEnabled = activeRepo != null;
+            RepositoryStatsMenu.IsEnabled = activeRepo != null;
+            RepositoryCompareMenu.IsEnabled = activeRepo != null;
+            if (activeRepo != null)
+            {
+                foreach (var item in RepositoryToolbar.CreateLogsMenuItems(activeRepo))
+                    RepositoryLogsMenu.Items.Add(item);
+                foreach (var item in RepositoryToolbar.CreateCompareMenuItems(activeRepo))
+                    RepositoryCompareMenu.Items.Add(item);
+            }
+
             var repos = DataContext is ViewModels.Launcher launcher
                 ? new ViewModels.LauncherPagesCommandPalette(launcher).VisibleRepos
                 : [];
@@ -184,6 +198,13 @@ namespace SourceGit.Views
                 item.IsVisible = true;
                 ToolTip.SetTip(item, repo.Id);
             }
+        }
+
+        private async void OnOpenRepositoryStatistics(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is ViewModels.Launcher { ActivePage.Data: ViewModels.Repository repo })
+                await App.ShowDialog(new ViewModels.Statistics(repo.FullPath));
+            e.Handled = true;
         }
 
         private void OnOpenRecentRepository(object sender, RoutedEventArgs e)

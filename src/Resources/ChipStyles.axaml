@@ -1,0 +1,78 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Styles.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="Chip.SHA.Background" Color="#E2E4E7"/>
+          <SolidColorBrush x:Key="Chip.SHA.Border" Color="#B4B8BE"/>
+          <SolidColorBrush x:Key="Chip.SHA.Foreground" Color="#333333"/>
+          <SolidColorBrush x:Key="Chip.Tag.Background" Color="#FFF0C2"/>
+          <SolidColorBrush x:Key="Chip.Tag.Border" Color="#C6A456"/>
+          <SolidColorBrush x:Key="Chip.Tag.Foreground" Color="#513B00"/>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="Chip.SHA.Background" Color="#3A3D43"/>
+          <SolidColorBrush x:Key="Chip.SHA.Border" Color="#777D86"/>
+          <SolidColorBrush x:Key="Chip.SHA.Foreground" Color="#F0F2F5"/>
+          <SolidColorBrush x:Key="Chip.Tag.Background" Color="#4D4227"/>
+          <SolidColorBrush x:Key="Chip.Tag.Border" Color="#AD8B3D"/>
+          <SolidColorBrush x:Key="Chip.Tag.Foreground" Color="#FFE3A0"/>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+      <SolidColorBrush x:Key="Chip.Status.Local.Background" Color="#21834A"/>
+      <SolidColorBrush x:Key="Chip.Status.Local.Border" Color="#176339"/>
+      <SolidColorBrush x:Key="Chip.Status.Remote.Background" Color="#F4CE61"/>
+      <SolidColorBrush x:Key="Chip.Status.Remote.Border" Color="#B58B18"/>
+      <SolidColorBrush x:Key="Chip.Status.Remote.Foreground" Color="#332500"/>
+      <SolidColorBrush x:Key="Chip.Rule.Exact" Color="#C62828"/>
+      <SolidColorBrush x:Key="Chip.Rule.Contains" Color="#1565C0"/>
+      <SolidColorBrush x:Key="Chip.Rule.Exclude" Color="#16743A"/>
+    </ResourceDictionary>
+  </Styles.Resources>
+  <Style Selector="Border.chip">
+    <Setter Property="Padding" Value="6,1"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="3"/>
+    <Setter Property="HorizontalAlignment" Value="Left"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Border.chip.branch_chip"><Setter Property="CornerRadius" Value="6"/></Style>
+  <Style Selector="Border.chip.sha_chip">
+    <Setter Property="CornerRadius" Value="2"/>
+    <Setter Property="Background" Value="{DynamicResource Chip.SHA.Background}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Chip.SHA.Border}"/>
+  </Style>
+  <Style Selector="Border.sha_chip TextBlock">
+    <Setter Property="FontFamily" Value="{DynamicResource Fonts.Monospace}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Chip.SHA.Foreground}"/>
+  </Style>
+  <Style Selector="Border.status_chip TextBlock"><Setter Property="FontWeight" Value="SemiBold"/></Style>
+  <Style Selector="Border.status_chip.local">
+    <Setter Property="Background" Value="{DynamicResource Chip.Status.Local.Background}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Chip.Status.Local.Border}"/>
+  </Style>
+  <Style Selector="Border.status_chip.local TextBlock"><Setter Property="Foreground" Value="White"/></Style>
+  <Style Selector="Border.status_chip.remote">
+    <Setter Property="Background" Value="{DynamicResource Chip.Status.Remote.Background}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Chip.Status.Remote.Border}"/>
+  </Style>
+  <Style Selector="Border.status_chip.remote TextBlock"><Setter Property="Foreground" Value="{DynamicResource Chip.Status.Remote.Foreground}"/></Style>
+  <Style Selector="Border.chip.rule_chip">
+    <Setter Property="CornerRadius" Value="1"/>
+    <Setter Property="Padding" Value="4,2"/>
+    <Setter Property="BorderBrush" Value="#66000000"/>
+  </Style>
+  <Style Selector="Border.rule_chip.exact_rule"><Setter Property="Background" Value="{DynamicResource Chip.Rule.Exact}"/></Style>
+  <Style Selector="Border.rule_chip.contains_rule"><Setter Property="Background" Value="{DynamicResource Chip.Rule.Contains}"/></Style>
+  <Style Selector="Border.rule_chip.exclude_rule"><Setter Property="Background" Value="{DynamicResource Chip.Rule.Exclude}"/></Style>
+  <Style Selector="Border.rule_chip TextBlock"><Setter Property="Foreground" Value="White"/></Style>
+  <Style Selector="Border.chip.file_type_tag">
+    <Setter Property="CornerRadius" Value="1"/><Setter Property="Padding" Value="4,0"/>
+    <Setter Property="BorderThickness" Value="0"/>
+  </Style>
+  <Style Selector="Border.chip.git_tag">
+    <Setter Property="Background" Value="{DynamicResource Chip.Tag.Background}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Chip.Tag.Border}"/>
+  </Style>
+  <Style Selector="Border.git_tag TextBlock"><Setter Property="Foreground" Value="{DynamicResource Chip.Tag.Foreground}"/></Style>
+</Styles>

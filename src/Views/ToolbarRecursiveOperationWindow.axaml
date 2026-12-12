@@ -74,18 +74,6 @@
               IsVisible="{Binding ShowSelectionActionButtons}"
               ToolTip.Tip="ESC"/>
 
-      <Button Classes="flat primary"
-              Width="100"
-              Height="28"
-              Padding="0"
-              HorizontalContentAlignment="Center"
-              VerticalContentAlignment="Center"
-              Content="{DynamicResource Text.Cancel}"
-              Click="OnCancelOperation"
-              IsVisible="{Binding InProgress}"
-              IsEnabled="{Binding CanCancelOperation}"
-              ToolTip.Tip="ESC"/>
-
       <Button Classes="flat"
               Width="100"
               Height="28"
@@ -97,7 +85,7 @@
               IsVisible="{Binding ShowCloseAfterCompletion}"
               ToolTip.Tip="ESC"/>
 
-      <Button Width="100"
+      <Button Classes="flat" Width="100"
               Height="28"
               Padding="0"
               Margin="0,0,8,0"
@@ -122,15 +110,5 @@
               ToolTip.Tip="ESC"/>
     </StackPanel>
 
-    <v:PopupRunningStatus Grid.Row="3"
-                          Margin="12,8"
-                          Description="{Binding ProgressDescription}"
-                          SecondaryActionButtonText="Stop countdown"
-                          IsSecondaryActionButtonVisible="{Binding CanStopCountdown}"
-                          SecondaryActionButtonClick="OnStopCountdown"
-                          ActionButtonText="Close immediately"
-                          IsActionButtonVisible="{Binding CanStopCountdown}"
-                          ActionButtonClick="OnCloseImmediately"
-                          IsVisible="{Binding InProgress}"/>
   </Grid>
 </v:ChromelessWindow>

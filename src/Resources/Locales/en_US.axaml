@@ -1240,6 +1240,11 @@ Manually add a branch/tag history filter will disable this feature automatically
   <x:String x:Key="Text.FindBranchesRecursively.Canceled" xml:space="preserve">Canceled · {0} repository results retained</x:String>
   <x:String x:Key="Text.FindBranchesRecursively.CopyPath" xml:space="preserve">Copy repository path</x:String>
   <x:String x:Key="Text.FindBranchesRecursively.Toolbar" xml:space="preserve">Branches</x:String>
+  <x:String x:Key="Text.RepositoryToolbar.RemoveActionButton" xml:space="preserve">Delete button</x:String>
+  <x:String x:Key="Text.OperationProgress.Log" xml:space="preserve">Open task log</x:String>
+  <x:String x:Key="Text.OperationProgress.Cancel" xml:space="preserve">Cancel task</x:String>
+  <x:String x:Key="Text.OperationProgress.Hide" xml:space="preserve">Hide progress (task continues)</x:String>
+  <x:String x:Key="Text.OperationProgress.KeepOpen" xml:space="preserve">Keep progress open</x:String>
   <x:String x:Key="Text.FindBranchesRecursively.Run" xml:space="preserve">Search</x:String>
   <x:String x:Key="Text.FindBranchesRecursively.Repositories" xml:space="preserve">Repositories ({0}) · {1}</x:String>
   <x:String x:Key="Text.FindBranchesRecursively.Matched" xml:space="preserve">Found</x:String>

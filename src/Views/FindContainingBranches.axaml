@@ -21,7 +21,9 @@
     <Grid Grid.Row="1" Margin="12" RowDefinitions="Auto,Auto,Auto,Auto">
       <TextBlock Text="{Binding RepositoryPath}" Foreground="{DynamicResource Brush.FG2}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding RepositoryPath}"/>
       <Grid Grid.Row="1" Margin="0,8,0,0" ColumnDefinitions="*,Auto">
-        <TextBlock Text="{Binding SHA}" FontFamily="{DynamicResource Fonts.Monospace}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+        <Border Classes="chip sha_chip" ToolTip.Tip="{Binding SHA}">
+          <TextBlock Text="{Binding SHA}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+        </Border>
         <v:CopyButton Grid.Column="1" Width="24" CopyText="{Binding SHA}" ToolTip.Tip="{DynamicResource Text.Copy}"/>
       </Grid>
       <TextBlock Grid.Row="2" Text="{Binding Subject}" Classes="bold" Margin="0,4,0,10" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Subject}"/>
@@ -40,13 +42,18 @@
             </ListBox.ItemsPanel>
             <ListBox.ItemTemplate>
               <DataTemplate DataType="vm:ContainingBranch">
-                <Grid ColumnDefinitions="4,24,*,Auto,28" MinHeight="32" Background="Transparent" ContextRequested="OnBranchContextRequested" ToolTip.Tip="{Binding Name}">
-                  <Border Background="{Binding Color}" Margin="0,5"/>
-                  <Path Grid.Column="1" Width="14" Height="14" Fill="{Binding Color}" Data="{StaticResource Icons.Branch}" IsVisible="{Binding IsLocal}"/>
-                  <Path Grid.Column="1" Width="14" Height="14" Fill="{Binding Color}" Data="{StaticResource Icons.Remote}" IsVisible="{Binding !IsLocal}"/>
-                  <TextBlock Grid.Column="2" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                  <TextBlock Grid.Column="3" Text="{Binding Kind}" Foreground="{DynamicResource Brush.FG2}" Margin="12,0,4,0" VerticalAlignment="Center"/>
-                  <v:CopyButton Grid.Column="4" Width="24" CopyText="{Binding Name}" ToolTip.Tip="{DynamicResource Text.FindContainingBranches.CopyName}"/>
+                <Grid ColumnDefinitions="*,Auto,28" ColumnSpacing="6" MinHeight="32" Background="Transparent" ContextRequested="OnBranchContextRequested" ToolTip.Tip="{Binding Name}">
+                  <Border Classes="chip branch_chip" Background="{Binding Color}" BorderBrush="{Binding Color}" ToolTip.Tip="{Binding Name}">
+                    <Grid ColumnDefinitions="18,*">
+                      <Path Width="12" Height="12" Fill="{Binding Foreground}" Data="{StaticResource Icons.Branch}" IsVisible="{Binding IsLocal}"/>
+                      <Path Width="12" Height="12" Fill="{Binding Foreground}" Data="{StaticResource Icons.Remote}" IsVisible="{Binding !IsLocal}"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="{Binding Foreground}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    </Grid>
+                  </Border>
+                  <Border Classes="chip status_chip" Classes.local="{Binding IsLocal}" Classes.remote="{Binding !IsLocal}" Grid.Column="1">
+                    <TextBlock Text="{Binding Kind}" FontSize="11"/>
+                  </Border>
+                  <v:CopyButton Grid.Column="2" Width="24" CopyText="{Binding Name}" ToolTip.Tip="{DynamicResource Text.FindContainingBranches.CopyName}"/>
                 </Grid>
               </DataTemplate>
             </ListBox.ItemTemplate>
@@ -57,10 +64,14 @@
             <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
             <ListBox.ItemTemplate>
               <DataTemplate DataType="vm:ContainingTag">
-                <Grid ColumnDefinitions="28,*,28" MinHeight="32" Background="Transparent" ContextRequested="OnTagContextRequested" ToolTip.Tip="{Binding Name}">
-                  <Path Width="14" Height="14" Data="{StaticResource Icons.Tag}" Fill="{DynamicResource Brush.FG2}"/>
-                  <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                  <v:CopyButton Grid.Column="2" Width="24" CopyText="{Binding Name}" ToolTip.Tip="{DynamicResource Text.FindContainingBranches.CopyName}"/>
+                <Grid ColumnDefinitions="*,28" MinHeight="32" Background="Transparent" ContextRequested="OnTagContextRequested" ToolTip.Tip="{Binding Name}">
+                  <Border Classes="chip git_tag">
+                    <Grid ColumnDefinitions="18,*">
+                      <Path Width="12" Height="12" Data="{StaticResource Icons.Tag}" Fill="{DynamicResource Chip.Tag.Foreground}"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    </Grid>
+                  </Border>
+                  <v:CopyButton Grid.Column="1" Width="24" CopyText="{Binding Name}" ToolTip.Tip="{DynamicResource Text.FindContainingBranches.CopyName}"/>
                 </Grid>
               </DataTemplate>
             </ListBox.ItemTemplate>
@@ -73,11 +84,11 @@
     </Grid>
     <Border Grid.Row="3" Background="{DynamicResource Brush.TitleBar}" Padding="8" Margin="0,8,0,0">
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-        <Button Click="OnSearch" IsEnabled="{Binding !IsSearching}">
+        <Button Classes="flat" Click="OnSearch" IsEnabled="{Binding !IsSearching}">
           <StackPanel Orientation="Horizontal" Spacing="6"><Path Width="12" Height="12" Data="{StaticResource Icons.Refresh}"/><TextBlock Text="{DynamicResource Text.FindContainingBranches.Retry}"/></StackPanel>
         </Button>
-        <Button Click="OnCancel" IsVisible="{Binding IsSearching}" Content="{DynamicResource Text.Cancel}"/>
-        <Button Click="OnClose" Content="{DynamicResource Text.Close}" MinWidth="90"/>
+        <Button Classes="flat" Click="OnCancel" IsVisible="{Binding IsSearching}" Content="{DynamicResource Text.Cancel}"/>
+        <Button Classes="flat" Click="OnClose" Content="{DynamicResource Text.Close}" MinWidth="90"/>
       </StackPanel>
     </Border>
   </Grid>

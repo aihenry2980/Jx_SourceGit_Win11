@@ -10,6 +10,7 @@
         <ResourceInclude Source="/Resources/Icons.axaml"/>
         <ResourceInclude Source="/Resources/Fonts.axaml"/>
         <ResourceInclude Source="/Resources/Themes.axaml"/>
+        <ResourceInclude Source="/Resources/ControlSurfaces.axaml"/>
       </ResourceDictionary.MergedDictionaries>
 
       <ResourceInclude x:Key="ca_ES" Source="/Resources/Locales/ca_ES.axaml"/>
@@ -37,6 +38,7 @@
     <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml"/>
     <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
     <StyleInclude Source="/Resources/Styles.axaml"/>
+    <StyleInclude Source="/Resources/ChipStyles.axaml"/>
   </Application.Styles>
 
   <NativeMenu.Menu>

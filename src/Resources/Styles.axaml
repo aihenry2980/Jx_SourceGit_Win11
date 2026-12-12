@@ -656,12 +656,12 @@
 
   <Style Selector="Button.flat">
     <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border2}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Button.Surface.Edge}"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="CornerRadius" Value="4"/>
     <Setter Property="TextBlock.TextAlignment" Value="Center"/>
     <Setter Property="Foreground" Value="{DynamicResource Brush.FG1}"/>
-    <Setter Property="Background" Value="{DynamicResource Brush.FlatButton.Background}"/>
+    <Setter Property="Background" Value="{DynamicResource Button.Surface.Face}"/>
     <Setter Property="VerticalContentAlignment" Value="Center"/>
     <Setter Property="Template">
       <ControlTemplate>
@@ -683,14 +683,38 @@
       </ControlTemplate>
     </Setter>
   </Style>
+  <Style Selector="Button.flat /template/ Border#PART_Border">
+    <Setter Property="BoxShadow" Value="{DynamicResource Button.Shadow.Rest}"/>
+  </Style>
   <Style Selector="Button.flat:pointerover /template/ Border#PART_Border">
-    <Setter Property="Background" Value="{DynamicResource Brush.FlatButton.BackgroundHovered}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
+    <Setter Property="BoxShadow" Value="{DynamicResource Button.Shadow.Hover}"/>
+  </Style>
+  <Style Selector="Button.flat:not(.primary):pointerover">
+    <Setter Property="Background" Value="{DynamicResource Button.Surface.Hover}"/>
+  </Style>
+  <Style Selector="Button.flat:not(.primary):pressed">
+    <Setter Property="Background" Value="{DynamicResource Button.Surface.Pressed}"/>
+  </Style>
+  <Style Selector="Button.flat:focus-visible /template/ Border#PART_Border">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
+    <Setter Property="BoxShadow" Value="{DynamicResource Button.Shadow.Hover}"/>
+  </Style>
+  <Style Selector="Button.flat:pressed /template/ Border#PART_Border">
+    <Setter Property="BoxShadow" Value="{DynamicResource Button.Shadow.Pressed}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
+  </Style>
+  <Style Selector="Button.flat:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="RenderTransform" Value="translate(0px,1px)"/>
   </Style>
   <Style Selector="Button.flat:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent"/>
   </Style>
   <Style Selector="Button.flat:disabled">
-    <Setter Property="Background" Value="{DynamicResource Brush.FlatButton.Background}"/>
+    <Setter Property="Opacity" Value="0.4"/>
+  </Style>
+  <Style Selector="Button.flat:disabled /template/ Border#PART_Border">
+    <Setter Property="BoxShadow" Value="0 0 0 0 #00000000"/>
   </Style>
   <Style Selector="Button.flat:disabled /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent"/>
@@ -718,7 +742,7 @@
     <Setter Property="Background" Value="Transparent"/>
   </Style>
   <Style Selector="Button.flat.primary:disabled">
-    <Setter Property="Opacity" Value=".65"/>
+    <Setter Property="Opacity" Value="0.4"/>
   </Style>
   <Style Selector="Button.flat.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Foreground" Value="{DynamicResource AccentButtonForeground}"/>
@@ -1063,8 +1087,8 @@
   </Style>
 
   <Style Selector="Border.branch_delete_scope.local">
-    <Setter Property="Background" Value="#21834A"/>
-    <Setter Property="BorderBrush" Value="#176339"/>
+    <Setter Property="Background" Value="{DynamicResource Chip.Status.Local.Background}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Chip.Status.Local.Border}"/>
   </Style>
 
   <Style Selector="Border.branch_delete_scope.local TextBlock">
@@ -1072,12 +1096,12 @@
   </Style>
 
   <Style Selector="Border.branch_delete_scope.remote">
-    <Setter Property="Background" Value="#F4CE61"/>
-    <Setter Property="BorderBrush" Value="#B58B18"/>
+    <Setter Property="Background" Value="{DynamicResource Chip.Status.Remote.Background}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Chip.Status.Remote.Border}"/>
   </Style>
 
   <Style Selector="Border.branch_delete_scope.remote TextBlock">
-    <Setter Property="Foreground" Value="#332500"/>
+    <Setter Property="Foreground" Value="{DynamicResource Chip.Status.Remote.Foreground}"/>
   </Style>
 
   <Style Selector="MenuItem.delete_branch:disabled Border.branch_delete_action, MenuItem.delete_branch:disabled Border.branch_delete_scope">

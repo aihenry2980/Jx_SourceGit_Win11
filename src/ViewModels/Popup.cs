@@ -33,6 +33,8 @@ namespace SourceGit.ViewModels
             set => SetProperty(ref _progressDescription, value);
         }
 
+        public CommandLog ActiveLog => _log;
+
         [UnconditionalSuppressMessage("AssemblyLoadTrimming", "IL2026:RequiresUnreferencedCode")]
         public bool Check()
         {
@@ -87,8 +89,12 @@ namespace SourceGit.ViewModels
 
         protected void Use(CommandLog log)
         {
+            _log?.Unsubscribe(this);
             _log = log;
             _log.Subscribe(this);
+            if (CanTerminate && !log.CanCancel)
+                log.SetCancelAction(Terminate);
+            OnPropertyChanged(nameof(ActiveLog));
         }
 
         private bool _canTerminate = false;

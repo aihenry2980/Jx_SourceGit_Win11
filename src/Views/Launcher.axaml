@@ -45,9 +45,19 @@
                                   IsVisible="{OnPlatform False, macOS=True}"/>
 
       <!-- Menu (Windows/Linux) -->
-      <Button Grid.Column="0" Classes="icon_button" VerticalAlignment="Bottom" Margin="6,0,0,3" IsVisible="{OnPlatform True, macOS=False}">
+      <Button x:Name="MainMenuButton" Grid.Column="0" Classes="icon_button" VerticalAlignment="Bottom" Margin="6,0,0,3" IsVisible="{OnPlatform True, macOS=False}">
         <Button.Flyout>
           <MenuFlyout Placement="BottomEdgeAlignedLeft" VerticalOffset="-6" Opened="OnMainMenuOpened">
+            <MenuItem x:Name="RepositoryLogsMenu" Header="{DynamicResource Text.Repository.ViewLogs}" IsEnabled="False">
+              <MenuItem.Icon><Path Width="14" Height="14" Data="{StaticResource Icons.Logs}"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem x:Name="RepositoryStatsMenu" Header="{DynamicResource Text.Repository.Statistics}" IsEnabled="False" Click="OnOpenRepositoryStatistics" InputGesture="{OnPlatform Ctrl+Alt+I, macOS=⌘+⌥+I}">
+              <MenuItem.Icon><Path Width="14" Height="14" Data="{StaticResource Icons.Statistics}"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem x:Name="RepositoryCompareMenu" Header="{DynamicResource Text.Compare}" IsEnabled="False">
+              <MenuItem.Icon><Path Width="14" Height="14" Data="{StaticResource Icons.Compare}"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="-"/>
             <MenuItem Header="{DynamicResource Text.Preferences}" Command="{x:Static s:App.OpenPreferencesCommand}" InputGesture="Ctrl+,">
               <MenuItem.Icon>
                 <Path Width="14" Height="14" Data="{StaticResource Icons.Settings}"/>

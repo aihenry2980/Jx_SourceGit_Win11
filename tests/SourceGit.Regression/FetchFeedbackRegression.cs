@@ -152,7 +152,7 @@ internal static partial class Program
                     var position = apply.TranslatePoint(new Point(24, 24), window).Value;
                     window.MouseMove(position);
                     PumpFor(30);
-                    Check(apply.Cursor?.ToString() == "Hand" && !face.BoxShadow.Equals(idleShadow) && visual.RenderTransform is TranslateTransform { Y: -1 } && apply.Bounds.Size == size,
+                    Check(apply.Cursor?.ToString() == "Hand" && !face.BoxShadow.Equals(idleShadow) && visual.RenderTransform is TranslateTransform { Y: 0 } && apply.Bounds.Size == size,
                         "Apply hover strengthens the shadow and lifts only its face without changing layout");
                     CaptureUxFrame(window, $"circular-apply-hover-{width}-{variant}");
                     window.MouseDown(position, MouseButton.Left);

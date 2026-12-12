@@ -323,6 +323,14 @@ namespace SourceGit.ViewModels
         public bool AreSubmoduleStatusesVisible => _submoduleSelectionLocked;
         public bool IsOperationSummaryVisible => _mode == ToolbarRecursiveOperationMode.Run && _summaryTotal > 0;
         public string CurrentSubmoduleName => _currentSubmoduleName;
+        public string ProgressRepositoryName => string.IsNullOrEmpty(_currentSubmoduleName) ? System.IO.Path.GetFileName(_repo.FullPath) : _currentSubmoduleName;
+        public string ProgressRepositoryPath => string.IsNullOrEmpty(_progressRepositoryPath) ? _repo.FullPath : _progressRepositoryPath;
+        public int ProgressCompletedCount => _currentSubmoduleDone;
+        public int ProgressTotalCount => Math.Max(1, _currentSubmoduleTotal);
+        public bool IsProgressIndeterminate => _currentSubmoduleTotal <= 0;
+        public int CloseSeconds { get => _closeSeconds; private set => SetProperty(ref _closeSeconds, value); }
+
+        public void OpenProgressLog() => App.ShowWindow(new ViewLogs(_repo) { SelectedLog = Log });
         public string CurrentSubmoduleProgressText => _currentSubmoduleTotal <= 0 ? string.Empty : $"{_currentSubmoduleDone}/{_currentSubmoduleTotal}";
         public string OperationSummaryTitle => _kind == ToolbarRecursiveOperationKind.FetchRecursively || _kind == ToolbarRecursiveOperationKind.FetchAndPruneRecursively
             ? "Fetch summary"
@@ -490,16 +498,23 @@ namespace SourceGit.ViewModels
 
         public void StopCountdown()
         {
+            CloseSeconds = 0;
             if (_countdownCts == null)
                 return;
 
-            _countdownCts?.Cancel();
+            try { _countdownCts?.Cancel(); }
+            catch (ObjectDisposedException) { }
             CanStopCountdown = false;
             ProgressDescription = "Done. Auto-close stopped.";
         }
 
         public void CancelOperation()
         {
+            if (Log is { CanCancel: true, IsCancellationRequested: false })
+            {
+                Log.Cancel();
+                return;
+            }
             if (_runCancellation is not { IsCancellationRequested: false })
                 return;
 
@@ -535,6 +550,7 @@ namespace SourceGit.ViewModels
             {
                 log = _repo.CreateLog(Title);
                 Log = log;
+                log.SetCancelAction(CancelOperation);
                 OnPropertyChanged(nameof(IsLogVisible));
                 OnPropertyChanged(nameof(AreOperationButtonsVisible));
                 OnPropertyChanged(nameof(SubmoduleBoardRowSpan));
@@ -545,7 +561,7 @@ namespace SourceGit.ViewModels
                 Use(log);
             }
 
-            bool succ;
+            bool succ = false;
             try
             {
                 List<string> selectedTargets = null;
@@ -601,7 +617,7 @@ namespace SourceGit.ViewModels
                 _runCancellation = null;
                 OnPropertyChanged(nameof(CanCancelOperation));
                 if (_mode == ToolbarRecursiveOperationMode.Run)
-                    log?.Complete();
+                    log?.Complete(succ);
             }
 
             if (_cancelRequested)
@@ -611,7 +627,7 @@ namespace SourceGit.ViewModels
                     SetPhaseState(_currentCombinedPhase, CombinedSyncPhaseState.Canceled);
 
                 ProgressDescription = "Canceled.";
-                return true;
+                return false;
             }
 
             if (!succ)
@@ -642,9 +658,12 @@ namespace SourceGit.ViewModels
                 {
                     var desc = $"Done. Closing in {seconds}s...";
                     if (Dispatcher.UIThread.CheckAccess())
+                    {
                         ProgressDescription = desc;
+                        CloseSeconds = seconds;
+                    }
                     else
-                        await Dispatcher.UIThread.InvokeAsync(() => ProgressDescription = desc);
+                        await Dispatcher.UIThread.InvokeAsync(() => { ProgressDescription = desc; CloseSeconds = seconds; });
 
                     await Task.Delay(1000, _countdownCts.Token).ConfigureAwait(false);
                 }
@@ -657,9 +676,12 @@ namespace SourceGit.ViewModels
             finally
             {
                 if (Dispatcher.UIThread.CheckAccess())
+                {
                     CanStopCountdown = false;
+                    CloseSeconds = 0;
+                }
                 else
-                    await Dispatcher.UIThread.InvokeAsync(() => CanStopCountdown = false);
+                    await Dispatcher.UIThread.InvokeAsync(() => { CanStopCountdown = false; CloseSeconds = 0; });
                 _countdownCts?.Dispose();
                 _countdownCts = null;
             }
@@ -882,6 +904,8 @@ namespace SourceGit.ViewModels
             _currentSubmoduleDone = progress.Succeeded + progress.SkippedAutomatically + progress.SkippedNotInitialized + progress.Failed;
             _currentSubmoduleTotal = progress.Total;
             _currentSubmoduleName = progress.CurrentTarget ?? string.Empty;
+            _progressRepositoryPath = progress.CurrentRepositoryPath ?? string.Empty;
+            NotifyProgressSummaryChanged();
             ApplySubmoduleRunItemState(progress, previousSkippedAutomatically, previousSkippedNotInitialized);
             OnPropertyChanged(nameof(IsOperationSummaryVisible));
             OnPropertyChanged(nameof(OperationSummaryTitle));
@@ -908,14 +932,25 @@ namespace SourceGit.ViewModels
 
         private void ResetSubmodulePhaseProgress()
         {
+            _progressRepositoryPath = string.Empty;
             _currentSubmoduleDone = 0;
             _currentSubmoduleTotal = 0;
             _currentSubmoduleName = string.Empty;
+            NotifyProgressSummaryChanged();
             OnPropertyChanged(nameof(CurrentSubmoduleName));
             OnPropertyChanged(nameof(CurrentSubmoduleProgressText));
             OnPropertyChanged(nameof(IsSubmodulePhaseDetailsVisible));
             OnPropertyChanged(nameof(IsSingleOperationSubmoduleProgressVisible));
             OnPropertyChanged(nameof(IsLegacySingleOperationSubmoduleProgressVisible));
+        }
+
+        private void NotifyProgressSummaryChanged()
+        {
+            OnPropertyChanged(nameof(ProgressRepositoryName));
+            OnPropertyChanged(nameof(ProgressRepositoryPath));
+            OnPropertyChanged(nameof(ProgressCompletedCount));
+            OnPropertyChanged(nameof(ProgressTotalCount));
+            OnPropertyChanged(nameof(IsProgressIndeterminate));
         }
 
         private void ResetOperationSummary()
@@ -1130,6 +1165,8 @@ namespace SourceGit.ViewModels
         private double _phasePulse = Math.PI / 2;
         private bool _cancelRequested = false;
         private int _currentSubmoduleDone = 0;
+        private string _progressRepositoryPath = string.Empty;
+        private int _closeSeconds;
         private int _currentSubmoduleTotal = 0;
         private string _currentSubmoduleName = string.Empty;
         private int _summaryTotal = 0;

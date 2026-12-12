@@ -18,8 +18,14 @@ namespace SourceGit.ViewModels
         public IBrush Color
         {
             get => _color;
-            set => SetProperty(ref _color, value);
+            set
+            {
+                if (SetProperty(ref _color, value))
+                    OnPropertyChanged(nameof(Foreground));
+            }
         }
+        public IBrush Foreground => _color is ISolidColorBrush solid
+            ? Converters.CommitConverters.GetAccentForeground(solid.Color.ToUInt32()) : Brushes.White;
 
         private IBrush _color;
     }

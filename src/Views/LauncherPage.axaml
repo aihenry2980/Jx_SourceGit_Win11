@@ -140,8 +140,20 @@
                     <v:PopupRunningStatus Margin="12,8"
                                           Focusable="False"
                                           Description="{Binding ProgressDescription}"
-                                          IsVisible="{Binding InProgress}"
-                                          IsHitTestVisible="False"/>
+                                          IsHitTestVisible="False">
+                      <v:PopupRunningStatus.IsVisible><MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="InProgress"/><Binding Path="ActiveLog" Converter="{x:Static ObjectConverters.IsNull}"/>
+                      </MultiBinding></v:PopupRunningStatus.IsVisible>
+                    </v:PopupRunningStatus>
+                    <v:OperationProgress Log="{Binding ActiveLog}" Title="{Binding ActiveLog.Name}"
+                                         RepositoryName="{Binding ActiveLog.RepositoryName}" RepositoryPath="{Binding ActiveLog.RepositoryPath}"
+                                         OutputLine="{Binding ProgressDescription}" ShowCloseButton="{Binding !InProgress}"
+                                         LogRequested="OnOpenPopupLog" CloseRequested="OnPopupCancel">
+                      <v:OperationProgress.IsVisible><MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <MultiBinding Converter="{x:Static BoolConverters.Or}"><Binding Path="InProgress"/><Binding Path="ActiveLog.IsFailed" FallbackValue="False"/></MultiBinding>
+                        <Binding Path="ActiveLog" Converter="{x:Static ObjectConverters.IsNotNull}"/>
+                      </MultiBinding></v:OperationProgress.IsVisible>
+                    </v:OperationProgress>
 
                     <!-- Terminate -->
                     <Button Classes="flat"
@@ -154,6 +166,7 @@
                         <MultiBinding Converter="{x:Static BoolConverters.And}">
                           <Binding Path="InProgress" Mode="OneWay"/>
                           <Binding Path="CanTerminate" Mode="OneWay"/>
+                          <Binding Path="ActiveLog" Converter="{x:Static ObjectConverters.IsNull}"/>
                         </MultiBinding>
                       </Button.IsVisible>
                     </Button>

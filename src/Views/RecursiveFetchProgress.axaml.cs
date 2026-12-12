@@ -5,6 +5,7 @@ namespace SourceGit.Views
 {
     public partial class RecursiveFetchProgress : UserControl
     {
+        public OperationProgress Progress => ProgressView;
         public RecursiveFetchProgress()
         {
             InitializeComponent();

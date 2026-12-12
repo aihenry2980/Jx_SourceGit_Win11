@@ -181,6 +181,20 @@ internal static partial class Program
             "Uninitialized and broken repositories have distinct results and are never mislabeled as no match");
         Check(vm.VisibleResults.Count == 6 && vm.VisibleResults[0].RelativePath == "." && vm.VisibleResults[1].RelativePath == "packages/module" &&
             vm.VisibleResults[2].RelativePath == "packages/module/deep/child", "Results have one row per repository in superproject-to-submodule order");
+        var rootResult = vm.VisibleResults[0];
+        var middleResult = vm.VisibleResults[1];
+        var nestedResult = vm.VisibleResults[2];
+        Check(rootResult.Depth == 0 && !rootResult.IsSubmodule && rootResult.ParentRelativePath == null &&
+            middleResult.Depth == 1 && middleResult.ParentRelativePath == "." && middleResult.RepositoryLabel == "packages/module" &&
+            nestedResult.Depth == 2 && nestedResult.ParentRelativePath == "packages/module" && nestedResult.RepositoryLabel == "deep/child",
+            "Search hierarchy follows repository ownership, not directory segments, and labels paths relative to the parent repository");
+        Check(vm.VisibleResults.Single(result => result.RelativePath == "packages/other module").Depth == 1 &&
+            vm.VisibleResults.Single(result => result.RelativePath == "missing").Depth == 1 &&
+            vm.VisibleResults.Single(result => result.RelativePath == "broken").Depth == 1,
+            "Siblings, skipped submodules and failed repositories keep the correct hierarchy");
+        Check(nestedResult.HierarchyIndent.Left > middleResult.HierarchyIndent.Left &&
+            middleResult.HierarchyIndent.Left > rootResult.HierarchyIndent.Left,
+            "Each nested repository receives a distinct visual indentation");
         var snapshot = vm.VisibleResults;
         vm.SearchText = "Feature/Dev_Lop/leaf";
         Check(ReferenceEquals(snapshot, vm.VisibleResults), "Editing a branch name does not refilter or index repositories automatically");
@@ -216,6 +230,13 @@ internal static partial class Program
                     var list = window.FindControl<ListBox>("ResultsList");
                     Check(list.Bounds.Width > 0 && list.Bounds.Width <= window.Bounds.Width && vm.VisibleResults.Count == 6,
                         $"Recursive search results fit and remain usable: {theme}/{width}");
+                    var rows = list.GetVisualDescendants().OfType<Grid>().Where(grid =>
+                        grid.DataContext is RecursiveBranchSearchResult && grid.ColumnDefinitions.Count == 6).ToArray();
+                    var middleRow = rows.Single(grid => ReferenceEquals(grid.DataContext, vm.VisibleResults[1]));
+                    var nestedRow = rows.Single(grid => ReferenceEquals(grid.DataContext, vm.VisibleResults[2]));
+                    Check(nestedRow.TranslatePoint(default, window).Value.X > middleRow.TranslatePoint(default, window).Value.X &&
+                        nestedRow.Margin == vm.VisibleResults[2].HierarchyIndent,
+                        $"Rendered nested modules are indented beneath their actual parent: {theme}/{width}");
                     CaptureUxFrame(window, $"recursive-branch-search-{theme}-{width}");
                 }
                 finally { window.DataContext = null; window.Close(); }

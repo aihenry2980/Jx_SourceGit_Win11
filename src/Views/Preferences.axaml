@@ -490,7 +490,7 @@
                        Text="{DynamicResource Text.Preferences.Appearance.CustomActionSlots}"
                        HorizontalAlignment="Right" Margin="0,0,16,0"/>
             <NumericUpDown x:Name="ToolbarCustomActionSlotsInput" Grid.Row="10" Grid.Column="1"
-                           Minimum="1" Maximum="5" Increment="1" FormatString="0"
+                           Minimum="0" Maximum="5" Increment="1" FormatString="0"
                            Width="100" Height="28" HorizontalAlignment="Left"
                            Padding="4" CornerRadius="3"
                            Value="{Binding ToolbarCustomActionSlots, Mode=TwoWay}"/>

@@ -2765,23 +2765,7 @@ namespace SourceGit.Views
                 Text = App.Text(resourceKey).TrimEnd('.', '\u2026'),
                 VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
             });
-            var chip = new Border
-            {
-                Background = new SolidColorBrush(Color.Parse("#E2E4E7")),
-                BorderBrush = new SolidColorBrush(Color.Parse("#B4B8BE")),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(3),
-                Padding = new Thickness(6, 1),
-                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-                Child = new TextBlock
-                {
-                    Text = commit.SHA[..Math.Min(commit.SHA.Length, 10)],
-                    Foreground = new SolidColorBrush(Color.Parse("#333333")),
-                    FontFamily = App.Current?.FindResource("Fonts.Monospace") as FontFamily ?? FontFamily.Default,
-                    VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-                },
-            };
-            ToolTip.SetTip(chip, commit.SHA);
+            var chip = ControlExtensions.CreateShaChip(commit.SHA);
             header.Children.Add(chip);
             header.Children.Add(new TextBlock { Classes = { "menu_action_text" }, Text = "...", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
             return header;
@@ -2895,28 +2879,8 @@ namespace SourceGit.Views
 
         private static Border CreateBranchNameHighlight(ViewModels.Repository repo, Models.Branch branch, uint explicitColor = 0)
         {
-            var color = Color.FromUInt32(explicitColor != 0 ? explicitColor : repo.GetEffectiveBranchDisplayColor(branch));
-            var luminance = 0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B;
-            var name = branch.FriendlyName;
-            var label = new TextBlock()
-            {
-                Text = name,
-                MaxWidth = 300,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                Foreground = luminance < 130 ? Brushes.White : Brushes.Black,
-                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-            };
-            ToolTip.SetTip(label, name);
-
-            return new Border()
-            {
-                Background = new SolidColorBrush(Color.FromArgb(0xB8, color.R, color.G, color.B)),
-                BorderBrush = new SolidColorBrush(color),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(3),
-                Padding = new Thickness(4, 1),
-                Child = label,
-            };
+            return ControlExtensions.CreateBranchChip(branch.FriendlyName,
+                explicitColor != 0 ? explicitColor : repo.GetEffectiveBranchDisplayColor(branch));
         }
 
         private static void AddLevel1PushBranchMenuItem(ContextMenu menu, ViewModels.Repository repo, Models.Branch branch, IBrush background, uint branchColor)

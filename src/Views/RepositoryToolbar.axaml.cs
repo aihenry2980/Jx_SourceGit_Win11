@@ -306,6 +306,22 @@ namespace SourceGit.Views
 
                 menu.Items.Add(explore);
                 menu.Items.Add(terminal);
+                // macOS has no launcher menu button, so keep these commands in its Open menu.
+                if (isMacOS)
+                {
+                    var logs = new MenuItem { Header = App.Text("Repository.ViewLogs"), Icon = App.CreateMenuIcon("Icons.Logs") };
+                    foreach (var item in CreateLogsMenuItems(repo))
+                        logs.Items.Add(item);
+                    var statistics = new MenuItem { Header = App.Text("Repository.Statistics"), Icon = App.CreateMenuIcon("Icons.Statistics") };
+                    statistics.Click += OpenStatistics;
+                    var compare = new MenuItem { Header = App.Text("Compare"), Icon = App.CreateMenuIcon("Icons.Compare") };
+                    foreach (var item in CreateCompareMenuItems(repo))
+                        compare.Items.Add(item);
+                    menu.Items.Add(new MenuItem { Header = "-" });
+                    menu.Items.Add(logs);
+                    menu.Items.Add(statistics);
+                    menu.Items.Add(compare);
+                }
                 if (OperatingSystem.IsWindows())
                 {
                     var windowsTerminal = new MenuItem { Header = "Windows Terminal", Tag = "F12", Icon = this.CreateMenuIcon("Icons.Terminal") };
@@ -414,27 +430,6 @@ namespace SourceGit.Views
             OpenWithExternalTools(OpenWithExternalToolsButton, e);
         }
 
-        private void OnLogsContextRequested(object sender, ContextRequestedEventArgs e)
-        {
-            if (sender is Control control)
-                OpenLogsContextMenu(control);
-
-            e.Handled = true;
-        }
-
-        private void OnLogsPointerPressed(object sender, PointerPressedEventArgs e)
-        {
-            if (sender is not Control control)
-                return;
-
-            var point = e.GetCurrentPoint(control);
-            if (!point.Properties.IsRightButtonPressed)
-                return;
-
-            OpenLogsContextMenu(control);
-            e.Handled = true;
-        }
-
         private void OnToolbarGitButtonContextRequested(object sender, ContextRequestedEventArgs e)
         {
             if (sender is Control control)
@@ -465,28 +460,16 @@ namespace SourceGit.Views
             }
         }
 
-        private void CompareWithOtherRepo(object sender, RoutedEventArgs e)
+        internal static IReadOnlyList<MenuItem> CreateCompareMenuItems(ViewModels.Repository repo)
         {
-            if (sender is not Control control || DataContext is not ViewModels.Repository repo)
-                return;
-
             if (repo.CurrentBranch == null)
-            {
-                App.SendNotification("Compare With Other Repo", "Current branch is not available for this repository.");
-                e.Handled = true;
-                return;
-            }
+                return [new MenuItem { Header = "Current branch is not available for this repository.", IsEnabled = false }];
 
             var candidates = BuildCrossRepoCompareCandidates(repo);
             if (candidates.Count == 0)
-            {
-                App.SendNotification("Compare With Other Repo", "No open repo with the same remote URL and a different current branch was found.");
-                e.Handled = true;
-                return;
-            }
+                return [new MenuItem { Header = "No open repo on the same remote with a different branch.", IsEnabled = false }];
 
-            var menu = new ContextMenu();
-            menu.Placement = PlacementMode.BottomEdgeAlignedLeft;
+            var items = new List<MenuItem>();
 
             foreach (var candidate in candidates)
             {
@@ -503,11 +486,10 @@ namespace SourceGit.Views
                         candidate.DisplayName));
                     ev.Handled = true;
                 };
-                menu.Items.Add(item);
+                items.Add(item);
             }
 
-            menu.Open(control);
-            e.Handled = true;
+            return items;
         }
 
         private async void OpenConfigure(object sender, RoutedEventArgs e)
@@ -581,6 +563,27 @@ namespace SourceGit.Views
                     slot.ClearValue(BackgroundProperty);
                 slot.Content = CreateToolbarCustomActionContent(action);
                 ToolTip.SetTip(slot, action == null ? "Add a repository custom action" : action.Name);
+                slot.ContextMenu = null;
+                if (action == null && DataContext is ViewModels.Repository repo)
+                {
+                    var delete = new MenuItem
+                    {
+                        Header = App.Text("RepositoryToolbar.RemoveActionButton"),
+                        Icon = App.CreateMenuIcon("Icons.Delete"),
+                    };
+                    delete.Click += (_, e) =>
+                    {
+                        var preferences = ViewModels.Preferences.Instance;
+                        if (ReferenceEquals(DataContext, repo) && slot.Tag == null &&
+                            preferences.ToolbarCustomActionSlots > repo.GetCustomActions(Models.CustomActionScope.Repository).Count)
+                        {
+                            preferences.ToolbarCustomActionSlots--;
+                            preferences.Save();
+                        }
+                        e.Handled = true;
+                    };
+                    slot.ContextMenu = new ContextMenu { Items = { delete } };
+                }
             }
         }
 
@@ -1538,19 +1541,7 @@ namespace SourceGit.Views
                 e.Handled = true;
                 await RunToolbarButtonOperationAsync(
                     sender,
-                    PullTopRepositoryButton,
-                    repo.PullTopRepositoryAsync);
-            }
-        }
-
-        private async void PullTopRepository(object sender, TappedEventArgs e)
-        {
-            if (DataContext is ViewModels.Repository repo)
-            {
-                e.Handled = true;
-                await RunToolbarButtonOperationAsync(
-                    sender,
-                    PullTopRepositoryButton,
+                    PullButton,
                     repo.PullTopRepositoryAsync);
             }
         }
@@ -1898,17 +1889,12 @@ namespace SourceGit.Views
             OpenCustomActionMenu(OpenCustomActionMenuButton, e);
         }
 
-        private void OpenLogsContextMenu(Control control)
+        internal static IReadOnlyList<MenuItem> CreateLogsMenuItems(ViewModels.Repository repo)
         {
-            if (DataContext is not ViewModels.Repository repo)
-                return;
-
-            var menu = new ContextMenu();
-            menu.Placement = PlacementMode.BottomEdgeAlignedLeft;
-
             var logs = new MenuItem();
             logs.Header = App.Text("Repository.ViewLogs");
             logs.Icon = App.CreateMenuIcon("Icons.Logs");
+            logs.InputGesture = new KeyGesture(Key.L, OperatingSystem.IsMacOS() ? KeyModifiers.Meta | KeyModifiers.Alt : KeyModifiers.Control | KeyModifiers.Alt);
             logs.Click += async (_, ev) =>
             {
                 await App.ShowDialog(new ViewModels.ViewLogs(repo));
@@ -1942,11 +1928,7 @@ namespace SourceGit.Views
                 ev.Handled = true;
             };
 
-            menu.Items.Add(logs);
-            menu.Items.Add(profiler);
-            menu.Items.Add(cpuProfiler);
-            menu.Items.Add(performanceDiagnostics);
-            menu.Open(control);
+            return [logs, profiler, cpuProfiler, performanceDiagnostics];
         }
 
         private static object CreateUndoRecentMenuHeader(string title, string detail)

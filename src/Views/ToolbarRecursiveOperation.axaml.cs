@@ -13,22 +13,15 @@ namespace SourceGit.Views
             InitializeComponent();
         }
 
-        private void OnCloseImmediately(object sender, RoutedEventArgs e)
+        private void OnOpenProgressLog(object sender, RoutedEventArgs e)
         {
-            var launcherPage = this.FindAncestorOfType<LauncherPage>();
-            if (launcherPage?.DataContext is ViewModels.LauncherPage page)
-                page.CancelPopup();
-            else
-                this.FindAncestorOfType<Window>()?.Close();
-
+            (DataContext as ViewModels.ToolbarRecursiveOperation)?.OpenProgressLog();
             e.Handled = true;
         }
 
-        private void OnCancelOperation(object sender, RoutedEventArgs e)
+        private void OnStopProgressCountdown(object sender, RoutedEventArgs e)
         {
-            if (DataContext is ViewModels.ToolbarRecursiveOperation vm)
-                vm.CancelOperation();
-
+            (DataContext as ViewModels.ToolbarRecursiveOperation)?.StopCountdown();
             e.Handled = true;
         }
 
