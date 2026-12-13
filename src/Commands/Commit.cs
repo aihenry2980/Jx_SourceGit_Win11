@@ -6,7 +6,7 @@ namespace SourceGit.Commands
 {
     public class Commit : Command
     {
-        public Commit(string repo, string message, bool signOff, bool noVerify, bool amend, bool resetAuthor)
+        public Commit(string repo, string message, bool signOff, bool noVerify, bool amend, bool resetAuthor, string onlyPaths = null)
         {
             _tmpFile = Path.GetTempFileName();
             _message = message;
@@ -15,7 +15,10 @@ namespace SourceGit.Commands
             Context = repo;
 
             var builder = new StringBuilder();
-            builder.Append("commit --allow-empty --file=");
+            if (onlyPaths != null)
+                builder.Append("--literal-pathspecs commit --only --pathspec-file-nul --pathspec-from-file=").Append(onlyPaths.Quoted()).Append(" --file=");
+            else
+                builder.Append("commit --allow-empty --file=");
             builder.Append(_tmpFile.Quoted());
             builder.Append(' ');
 

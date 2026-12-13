@@ -1141,6 +1141,59 @@ namespace SourceGit.Views
             e.Handled = true;
         }
 
+        private async void OnBranchPresetNameKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Enter)
+                return;
+            e.Handled = true;
+            await SaveBranchPresetAsync();
+        }
+
+        private async void OnSaveBranchPreset(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            await SaveBranchPresetAsync();
+        }
+
+        private async Task SaveBranchPresetAsync()
+        {
+            var name = BranchPresetName.Text?.Trim();
+            if (string.IsNullOrEmpty(name) || DataContext is not ViewModels.Repository repo)
+                return;
+
+            var draft = repo.PresetBranchFilterDraft;
+            BranchPresetsButton.Flyout.Hide();
+            if (draft.FindPreset(name) != null && !await App.AskConfirmAsync(App.Text("BranchPresets.Overwrite", name)))
+                return;
+            if (DataContext != repo || repo.Settings == null)
+                return;
+            draft.SavePreset(name);
+            BranchPresetName.Clear();
+        }
+
+        private async void OnLoadBranchPreset(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            if (sender is not Button { DataContext: Models.BranchFilterPreset preset } || DataContext is not ViewModels.Repository repo)
+                return;
+            var draft = repo.PresetBranchFilterDraft;
+            BranchPresetsButton.Flyout.Hide();
+            if (draft.HasChanges && !await App.AskConfirmAsync(App.Text("BranchPresets.Discard", preset.Name)))
+                return;
+            if (DataContext == repo && repo.Settings != null)
+                draft.LoadPreset(preset);
+        }
+
+        private async void OnDeleteBranchPreset(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            if (sender is not Button { DataContext: Models.BranchFilterPreset preset } || DataContext is not ViewModels.Repository repo)
+                return;
+            BranchPresetsButton.Flyout.Hide();
+            if (await App.AskConfirmAsync(App.Text("BranchPresets.ConfirmDelete", preset.Name)) && DataContext == repo && repo.Settings != null)
+                repo.PresetBranchFilterDraft.DeletePreset(preset);
+        }
+
         private void OnApplyPresetBranchFilter(object sender, RoutedEventArgs e)
         {
             if (DataContext is ViewModels.Repository repo)

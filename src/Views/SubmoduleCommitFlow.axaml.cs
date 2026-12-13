@@ -94,6 +94,20 @@ namespace SourceGit.Views
             e.Handled = true;
         }
 
+        private async void OnKeepLocalClicked(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is ViewModels.SubmoduleCommitFlow vm)
+                await vm.KeepCommitLocalAsync();
+            e.Handled = true;
+        }
+
+        private async void OnRetryPushClicked(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is ViewModels.SubmoduleCommitFlow vm)
+                await vm.RetryPushAsync();
+            e.Handled = true;
+        }
+
         private async void OnCommitAndPushClicked(object sender, RoutedEventArgs e)
         {
             if (DataContext is ViewModels.SubmoduleCommitFlow vm)

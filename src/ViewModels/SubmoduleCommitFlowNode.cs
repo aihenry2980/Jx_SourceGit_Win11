@@ -14,6 +14,7 @@ namespace SourceGit.ViewModels
         HasChanges,
         HasSubmodulePointerChanges,
         HasMixedChanges,
+        PushFailed,
         Done,
         Error,
     }
@@ -166,6 +167,7 @@ namespace SourceGit.ViewModels
             SubmoduleCommitFlowNodeState.HasSubmodulePointerChanges => $"{ChangeCount} SPP changes",
             SubmoduleCommitFlowNodeState.HasMixedChanges => $"{FileChangeCount} file + {SubmodulePointerChangeCount} SPP",
             SubmoduleCommitFlowNodeState.Done => "done",
+            SubmoduleCommitFlowNodeState.PushFailed => ChangeCount > 0 ? $"Push failed / {ChangeCount} left" : "Push failed",
             SubmoduleCommitFlowNodeState.Error => "error",
             _ => string.Empty,
         };
@@ -179,6 +181,7 @@ namespace SourceGit.ViewModels
             SubmoduleCommitFlowNodeState.HasSubmodulePointerChanges => Brushes.RoyalBlue,
             SubmoduleCommitFlowNodeState.HasMixedChanges => Brushes.DarkMagenta,
             SubmoduleCommitFlowNodeState.Done => Brushes.ForestGreen,
+            SubmoduleCommitFlowNodeState.PushFailed => Brushes.DarkOrange,
             SubmoduleCommitFlowNodeState.Error => Brushes.Red,
             _ => Brushes.Gray,
         };
@@ -192,6 +195,7 @@ namespace SourceGit.ViewModels
             SubmoduleCommitFlowNodeState.HasSubmodulePointerChanges => new SolidColorBrush(Color.FromArgb(34, 30, 144, 255)),
             SubmoduleCommitFlowNodeState.HasMixedChanges => new SolidColorBrush(Color.FromArgb(34, 186, 85, 211)),
             SubmoduleCommitFlowNodeState.Done => new SolidColorBrush(Color.FromArgb(34, 34, 139, 34)),
+            SubmoduleCommitFlowNodeState.PushFailed => new SolidColorBrush(Color.FromArgb(46, 255, 140, 0)),
             SubmoduleCommitFlowNodeState.Error => new SolidColorBrush(Color.FromArgb(34, 255, 0, 0)),
             _ => Brushes.Transparent,
         };
@@ -204,6 +208,7 @@ namespace SourceGit.ViewModels
             SubmoduleCommitFlowNodeState.HasSubmodulePointerChanges => Brushes.RoyalBlue,
             SubmoduleCommitFlowNodeState.HasMixedChanges => Brushes.DarkMagenta,
             SubmoduleCommitFlowNodeState.Done => Brushes.ForestGreen,
+            SubmoduleCommitFlowNodeState.PushFailed => Brushes.DarkOrange,
             SubmoduleCommitFlowNodeState.Error => Brushes.Red,
             _ => Brushes.Transparent,
         };

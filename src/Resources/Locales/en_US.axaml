@@ -877,6 +877,17 @@
   <x:String x:Key="Text.Repository.BranchSort.ByCommitterDate" xml:space="preserve">By Committer Date</x:String>
   <x:String x:Key="Text.Repository.BranchSort.ByName" xml:space="preserve">By Name</x:String>
   <x:String x:Key="Text.Repository.BranchesVisibility.Empty" xml:space="preserve">No branches are shown by the preset branch filter.</x:String>
+  <x:String x:Key="Text.BranchPresets" xml:space="preserve">Branch filter presets</x:String>
+  <x:String x:Key="Text.BranchPresets.Name" xml:space="preserve">Preset name</x:String>
+  <x:String x:Key="Text.BranchPresets.Delete" xml:space="preserve">Delete preset</x:String>
+  <x:String x:Key="Text.BranchPresets.Overwrite" xml:space="preserve">Replace preset '{0}' with the current rules?</x:String>
+  <x:String x:Key="Text.BranchPresets.Discard" xml:space="preserve">Discard unfinished input and apply preset '{0}'?</x:String>
+  <x:String x:Key="Text.BranchPresets.ConfirmDelete" xml:space="preserve">Delete preset '{0}'? Current rules will not change.</x:String>
+  <x:String x:Key="Text.CommitFlow.Checked" xml:space="preserve">Commit Checked ({0})</x:String>
+  <x:String x:Key="Text.CommitFlow.Pending" xml:space="preserve">Committed {0}. Push failed: {1}/{2}</x:String>
+  <x:String x:Key="Text.CommitFlow.KeepLocal" xml:space="preserve">Keep local</x:String>
+  <x:String x:Key="Text.CommitFlow.KeepLocalConfirm" xml:space="preserve">Stop retrying and keep the local commit? This does not change the remote.</x:String>
+  <x:String x:Key="Text.CommitFlow.Retry" xml:space="preserve">Retry Push</x:String>
   <x:String x:Key="Text.Repository.BranchesVisibility.PresetHeader" xml:space="preserve">Filter</x:String>
   <x:String x:Key="Text.Repository.BranchesVisibility.ExactNames" xml:space="preserve">Exact names</x:String>
   <x:String x:Key="Text.Repository.BranchesVisibility.ExactNames.Placeholder" xml:space="preserve">Type branch name</x:String>

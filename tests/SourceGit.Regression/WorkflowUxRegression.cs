@@ -39,7 +39,7 @@ internal static partial class Program
             Check(flow.Changes.Count == 2 && flow.IncludedChangeCount == 2, "Commit Flow loads changed files");
             flow.Changes[0].IsCommitFlowIncluded = false;
             flow.NotifyCommitIncludeChanged();
-            Check(flow.CommitButtonText == "Commit Selected (1)" && flow.CommitAndPushButtonText == "Commit & Push (1)",
+            Check(flow.CommitButtonText == "Commit Checked (1)" && flow.CommitAndPushButtonText == "Commit & Push (1)",
                 "Both commit buttons count included files, not highlighted or skipped files");
             Check(flow.CommitTargetSummary.Contains("Branch: main") && flow.CommitTargetSummary.Contains("No upstream target"),
                 "Always-visible commit target includes repository, branch and missing push target");
@@ -136,7 +136,7 @@ internal static partial class Program
             window.Close();
 
             flow.ExcludeAllSelectedNodeChanges();
-            Check(flow.CommitButtonText == "Commit Selected (0)" && !flow.CanCommitSelectedNode &&
+            Check(flow.CommitButtonText == "Commit Checked (0)" && !flow.CanCommitSelectedNode &&
                 flow.CommitAvailabilityText.Contains("All changes are skipped"), "Skipping everything updates count and inline reason");
         }
         finally

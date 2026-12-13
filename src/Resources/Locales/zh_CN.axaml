@@ -1208,6 +1208,17 @@
   <x:String x:Key="Text.Repository.BranchesVisibility.SetPresetFilters" xml:space="preserve">Set preset filters</x:String>
   <x:String x:Key="Text.Repository.BranchesVisibility.ShowAll" xml:space="preserve">Show all branches</x:String>
   <x:String x:Key="Text.Repository.BranchesVisibility.UsePresetFilter" xml:space="preserve">Use preset filter</x:String>
+  <x:String x:Key="Text.BranchPresets" xml:space="preserve">分支过滤预设</x:String>
+  <x:String x:Key="Text.BranchPresets.Name" xml:space="preserve">预设名称</x:String>
+  <x:String x:Key="Text.BranchPresets.Delete" xml:space="preserve">删除预设</x:String>
+  <x:String x:Key="Text.BranchPresets.Overwrite" xml:space="preserve">用当前规则覆盖预设“{0}”？</x:String>
+  <x:String x:Key="Text.BranchPresets.Discard" xml:space="preserve">放弃未确认的输入并应用预设“{0}”？</x:String>
+  <x:String x:Key="Text.BranchPresets.ConfirmDelete" xml:space="preserve">删除预设“{0}”？当前规则不会改变。</x:String>
+  <x:String x:Key="Text.CommitFlow.Checked" xml:space="preserve">提交已勾选文件 ({0})</x:String>
+  <x:String x:Key="Text.CommitFlow.Pending" xml:space="preserve">已提交 {0}，推送到 {1}/{2} 失败。</x:String>
+  <x:String x:Key="Text.CommitFlow.KeepLocal" xml:space="preserve">保留本地提交</x:String>
+  <x:String x:Key="Text.CommitFlow.KeepLocalConfirm" xml:space="preserve">停止重试并保留本地提交？此操作不会修改远端。</x:String>
+  <x:String x:Key="Text.CommitFlow.Retry" xml:space="preserve">重试推送</x:String>
   <x:String x:Key="Text.Repository.BranchesVisibility.PresetHeader" xml:space="preserve">Filter</x:String>
   <x:String x:Key="Text.Repository.BranchesVisibility.ExactNames" xml:space="preserve">Exact names</x:String>
   <x:String x:Key="Text.Repository.BranchesVisibility.ExactNames.Placeholder" xml:space="preserve">Type branch name</x:String>

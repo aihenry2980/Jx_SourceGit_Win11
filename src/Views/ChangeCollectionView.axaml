@@ -10,6 +10,9 @@
              x:Class="SourceGit.Views.ChangeCollectionView"
              x:Name="ThisControl">
   <UserControl.Styles>
+    <Style Selector="v|ChangeCollectionView[ShowCommitIncludeCheckBoxes=True] TextBlock.skipped_file">
+      <Setter Property="Opacity" Value="0.58"/>
+    </Style>
     <Style Selector="ListBox">
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto"/>
@@ -85,6 +88,7 @@
                                IsVisible="{Binding Change, Converter={x:Static c:PathConverters.ShowFileTypeTag}}"/>
                 <TextBlock Text="{Binding ConflictMarker, Mode=OneWay}" Foreground="DarkOrange" FontWeight="Bold" Margin="0,0,4,0" IsVisible="{Binding ShowConflictMarker}"/>
                 <TextBlock Text="{Binding DisplayName, Mode=OneWay}"
+                           Classes.skipped_file="{Binding !Change.IsCommitFlowIncluded, FallbackValue=False}"
                            FontWeight="{Binding IsSubmodulePointerChange, Converter={x:Static c:BoolConverters.IsBoldToFontWeight}}"/>
                 <Border Height="16"
                         Margin="6,0,0,0"
@@ -180,6 +184,7 @@
                                IsVisible="{Binding ., Converter={x:Static c:PathConverters.ShowFileTypeTag}}"/>
                 <TextBlock Text="{Binding ConflictMarker}" Foreground="DarkOrange" FontWeight="Bold" Margin="0,0,4,0" IsVisible="{Binding IsConflicted}"/>
                 <TextBlock Text="{Binding Path, Converter={x:Static c:PathConverters.PureFileName}}"
+                           Classes.skipped_file="{Binding !IsCommitFlowIncluded}"
                            FontWeight="{Binding IsSubmodulePointerChange, Converter={x:Static c:BoolConverters.IsBoldToFontWeight}}"/>
                 <Border Height="16"
                         Margin="6,0,0,0"
@@ -279,6 +284,7 @@
                                IsVisible="{Binding ., Converter={x:Static c:PathConverters.ShowFileTypeTag}}"/>
                 <TextBlock Text="{Binding ConflictMarker}" Foreground="DarkOrange" FontWeight="Bold" Margin="0,0,4,0" IsVisible="{Binding IsConflicted}"/>
                 <TextBlock Text="{Binding Path}"
+                           Classes.skipped_file="{Binding !IsCommitFlowIncluded}"
                            FontWeight="{Binding IsSubmodulePointerChange, Converter={x:Static c:BoolConverters.IsBoldToFontWeight}}"/>
                 <Border Height="16"
                         Margin="6,0,0,0"

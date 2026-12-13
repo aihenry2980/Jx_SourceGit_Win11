@@ -245,6 +245,8 @@ namespace SourceGit.ViewModels
             {
                 if (SetProperty(ref _commitMessage, value))
                 {
+                    if (!_settingMessage && _selectedNode != null)
+                        _drafts[_selectedNode.RepoPath] = value ?? string.Empty;
                     OnPropertyChanged(nameof(CanCommitSelectedNode));
                     OnPropertyChanged(nameof(CommitButtonToolTip));
                     NotifyCommitAndPushStateChanged();
@@ -266,16 +268,21 @@ namespace SourceGit.ViewModels
         public IBrush CommitAndPushButtonBackground => CanCommitAndPushSelectedNode ? _commitAndPushEnabledBackground : _commitAndPushDisabledBackground;
         public IBrush CommitAndPushButtonForeground => CanCommitAndPushSelectedNode ? Brushes.White : _commitAndPushDisabledForeground;
         public string CommitAndPushButtonText => $"Commit & Push ({IncludedChangeCount})" + (GetNextActionNodeAfterSelected() != null ? " -> Next" : string.Empty);
-        public string CommitButtonText => $"Commit Selected ({IncludedChangeCount})" + (GetNextActionNodeAfterSelected() != null ? " -> Next" : string.Empty);
+        public string CommitButtonText => App.Text("CommitFlow.Checked", IncludedChangeCount) + (GetNextActionNodeAfterSelected() != null ? " -> Next" : string.Empty);
+        public bool HasPendingPush => _selectedNode != null && _pendingPushes.ContainsKey(_selectedNode.RepoPath);
+        public bool CanRetryPush => HasPendingPush && !IsLoading && !IsCommitting;
+        public string PendingPushText => _selectedNode != null && _pendingPushes.TryGetValue(_selectedNode.RepoPath, out var pending)
+            ? App.Text("CommitFlow.Pending", ShortenSHA(pending.Head), pending.Remote, pending.RemoteBranch)
+            : string.Empty;
         public string CommitTargetSummary => _selectedNode == null
             ? "No repository selected"
             : $"Repository: {SelectedNodeTitle}  |  Branch: {_selectedNode.Branch}  |  Push: " +
                 (_selectedNode.HasPushRemote ? $"{_selectedNode.PushRemote}/{_selectedNode.PushRemoteBranch}" : "No upstream target");
-        public string CommitAvailabilityText => !CanCommitSelectedNode
+        public string CommitAvailabilityText => HasPendingPush ? string.Empty : !CanCommitSelectedNode
             ? GetCommitDisabledReason(false)
             : !CanCommitAndPushSelectedNode ? GetCommitDisabledReason(true) : string.Empty;
         public string CommitButtonToolTip => CanCommitSelectedNode
-            ? "Stage the included changes and commit the selected repository."
+            ? "Commit the working tree contents of checked files. Unchecked staging stays intact."
             : GetCommitDisabledReason(false);
         public string CommitAndPushButtonToolTip => CanCommitAndPushSelectedNode
             ? _selectedNode.PushTargetDescription
@@ -297,7 +304,7 @@ namespace SourceGit.ViewModels
                 builder.Append("Message: ").Append(ToSingleLine(_commitMessage));
 
                 builder.AppendLine();
-                builder.Append("Commit: stage listed changes; git commit --file=<message>");
+                builder.Append("Commit: git commit --only (checked files, working tree contents)");
 
                 if (node.HasPushRemote)
                 {
@@ -338,6 +345,11 @@ namespace SourceGit.ViewModels
             {
                 if (SetProperty(ref _isCommitting, value))
                 {
+                    if (value)
+                    {
+                        Interlocked.Increment(ref _toastVersion);
+                        IsToastVisible = false;
+                    }
                     OnPropertyChanged(nameof(CanCommitSelectedNode));
                     OnPropertyChanged(nameof(CommitButtonToolTip));
                     NotifyCommitAndPushStateChanged();
@@ -350,6 +362,7 @@ namespace SourceGit.ViewModels
 
         public bool CanCommitSelectedNode =>
             _selectedNode != null &&
+            !HasPendingPush &&
             IncludedChangeCount > 0 &&
             !string.IsNullOrWhiteSpace(_commitMessage) &&
             !_isLoadingChanges &&
@@ -418,6 +431,7 @@ namespace SourceGit.ViewModels
         public SubmoduleCommitFlow(Repository repo)
         {
             _repo = repo;
+            _drafts = repo.UIStates.CommitFlowDrafts ??= [];
         }
 
         public void SaveLayoutWidths(double moduleListWidth)
@@ -453,6 +467,8 @@ namespace SourceGit.ViewModels
 
         public async Task RefreshAsync()
         {
+            if (IsCommitting)
+                return;
             var version = Interlocked.Increment(ref _version);
             SetScanning(true);
             Summary = "Discovering submodule tree...";
@@ -504,8 +520,8 @@ namespace SourceGit.ViewModels
             OnPropertyChanged(nameof(IncludedChangeCount));
             OnPropertyChanged(nameof(ExcludedChangeCount));
             OnPropertyChanged(nameof(CommitIncludeSummary));
-            if (_selectedNode != null && string.IsNullOrWhiteSpace(_commitMessage))
-                CommitMessage = BuildDefaultCommitMessage(_selectedNode, GetIncludedChanges());
+            if (_selectedNode != null && !_drafts.ContainsKey(_selectedNode.RepoPath))
+                SetGeneratedMessage(BuildDefaultCommitMessage(_selectedNode, GetIncludedChanges()));
 
             OnPropertyChanged(nameof(CanCommitSelectedNode));
             OnPropertyChanged(nameof(CommitButtonToolTip));
@@ -676,14 +692,12 @@ namespace SourceGit.ViewModels
 
         private async Task CommitSelectedNodeAsync(bool pushAfterCommit)
         {
-            if (!CanCommitSelectedNode)
+            if (!CanCommitSelectedNode || (pushAfterCommit && !CanCommitAndPushSelectedNode))
                 return;
 
             var node = _selectedNode;
-            if (pushAfterCommit && !node.HasPushRemote)
-                return;
-
             var message = _commitMessage.Trim();
+            var changes = GetIncludedChanges();
             Interlocked.Increment(ref _version);
             SetScanning(false);
             IsCommitting = true;
@@ -692,127 +706,168 @@ namespace SourceGit.ViewModels
             using var lockWatcher = _repo.LockWatcher();
             var log = _repo.CreateLog(pushAfterCommit ? $"Commit Flow - commit & push {node.DisplayPath}" : $"Commit Flow - {node.DisplayPath}");
             log.RepositoryPath = node.RepoPath;
-            var succ = false;
             var committed = false;
             var pushed = false;
-            var beforeHead = string.Empty;
-            var afterHead = string.Empty;
             try
             {
-                var commitChanges = GetIncludedChanges();
-                var excludedStagedChanges = GetExcludedStagedChanges();
-                beforeHead = await new Commands.QueryRevisionByRefName(node.RepoPath, "HEAD").GetResultAsync().ConfigureAwait(false);
-                succ = true;
-
-                if (excludedStagedChanges.Count > 0)
-                {
-                    var resetPathspecFile = await WriteCommitFlowPathspecAsync(excludedStagedChanges).ConfigureAwait(false);
-                    try
-                    {
-                        succ = await new Commands.Reset(node.RepoPath, resetPathspecFile)
-                            .Use(log)
-                            .ExecAsync()
-                            .ConfigureAwait(false);
-                    }
-                    finally
-                    {
-                        DeleteTempFile(resetPathspecFile);
-                    }
-                }
-
-                if (succ)
-                {
-                    var pathspecFile = await WriteCommitFlowPathspecAsync(commitChanges).ConfigureAwait(false);
-                    try
-                    {
-                        succ = await new Commands.Add(node.RepoPath, pathspecFile)
-                            .Use(log)
-                            .ExecAsync()
-                            .ConfigureAwait(false);
-                    }
-                    finally
-                    {
-                        DeleteTempFile(pathspecFile);
-                    }
-                }
-
-                if (succ)
-                {
-                    succ = await new Commands.Commit(node.RepoPath, message, false, false, false, false)
-                        .Use(log)
-                        .RunAsync()
-                        .ConfigureAwait(false);
-                }
-
-                committed = succ;
-                if (committed)
-                    afterHead = await new Commands.QueryRevisionByRefName(node.RepoPath, "HEAD").GetResultAsync().ConfigureAwait(false);
-
-                if (committed && pushAfterCommit)
-                {
-                    succ = await new Commands.Push(
-                            node.RepoPath,
-                            node.Branch,
-                            node.PushRemote,
-                            node.PushRemoteBranch,
-                            false,
-                            node.Children.Count > 0,
-                            node.SetPushTracking,
-                            false,
-                            false)
-                        .Use(log)
-                        .RunAsync()
-                        .ConfigureAwait(false);
-                    pushed = succ;
-                }
-            }
-            finally
-            {
-                log.Complete(succ);
-            }
-
-            await Dispatcher.UIThread.InvokeAsync(async () =>
-            {
-                IsCommitting = false;
-                if (committed)
-                {
-                    _donePaths.Add(node.DisplayPath);
-                    if (!string.IsNullOrWhiteSpace(beforeHead) &&
-                        !string.IsNullOrWhiteSpace(afterHead) &&
-                        !beforeHead.Equals(afterHead, StringComparison.Ordinal))
-                    {
-                        _undoCommits[node.DisplayPath] = new UndoCommit(beforeHead, afterHead, message, pushed, node.PushRemote, node.PushRemoteBranch);
-                    }
-
-                    node.State = SubmoduleCommitFlowNodeState.Done;
-                    node.ChangeCount = 0;
-                    node.FileChangeCount = 0;
-                    node.SubmodulePointerChangeCount = 0;
-                    _excludedChangeKeysByNode.Remove(node.DisplayPath);
-                    UpdateParentChain();
-                    CommitMessage = string.Empty;
-                    OnPropertyChanged(nameof(CanUndoSelectedNodeCommit));
-                    OnPropertyChanged(nameof(UndoCommitToolTip));
-                    if (pushAfterCommit && !pushed)
-                        ShowFlowToast($"Committed {node.DisplayPath}, but push failed.", true);
-                    else
-                        ShowFlowToast(pushed ? $"Committed and pushed {node.DisplayPath}." : $"Committed {node.DisplayPath}.");
-
-                    if (node.Depth == 0)
-                    {
-                        _repo.RefreshBranches();
-                        _repo.RefreshCommits();
-                        _repo.RefreshWorkingCopyChanges();
-                    }
-
-                    await RefreshParentChainAfterCommitAsync(node);
-                }
-                else
+                var before = await new Commands.QueryRevisionByRefName(node.RepoPath, "HEAD").GetResultAsync();
+                if (!await CommitCheckedPathsAsync(node.RepoPath, changes, message, log))
                 {
                     Summary = $"Commit failed for {node.DisplayPath}. Review repository logs.";
                     _repo.SendNotification(Summary, true);
+                    return;
                 }
-            });
+
+                committed = true;
+                _donePaths.Add(node.DisplayPath);
+                _drafts.Remove(node.RepoPath);
+                _undoCommits.Remove(node.DisplayPath);
+                SetGeneratedMessage(string.Empty);
+                var after = await new Commands.QueryRevisionByRefName(node.RepoPath, "HEAD").GetResultAsync();
+                if (!string.IsNullOrWhiteSpace(before) && !string.IsNullOrWhiteSpace(after) && before != after)
+                    _undoCommits[node.DisplayPath] = new UndoCommit(before, after, message, false, node.PushRemote, node.PushRemoteBranch);
+
+                if (pushAfterCommit)
+                {
+                    _pendingPushes[node.RepoPath] = new PendingPush(after, node.Branch, node.PushRemote, node.PushRemoteBranch, node.SetPushTracking);
+                    pushed = await PushPendingAsync(node, log);
+                }
+                if (!pushAfterCommit || pushed)
+                    ShowFlowToast(pushed ? $"Committed and pushed {node.DisplayPath}." : $"Committed {node.DisplayPath}.");
+            }
+            catch (Exception ex)
+            {
+                log.AppendLine(ex.Message);
+                _repo.SendNotification(ex.Message, true);
+            }
+            finally
+            {
+                log.Complete(committed && (!pushAfterCommit || pushed));
+                if (committed)
+                    await RefreshParentChainAfterCommitAsync(node);
+                IsCommitting = false;
+            }
+        }
+
+        private static async Task<bool> CommitCheckedPathsAsync(string repo, List<Models.Change> changes, string message, Models.ICommandLog log)
+        {
+            // --only reads the selected working tree paths and leaves every other index entry intact.
+            var paths = await WriteCommitFlowPathspecAsync(changes, true).ConfigureAwait(false);
+            string additions = null;
+            var committed = false;
+            var untracked = changes.Where(c => c.WorkTree == Models.ChangeState.Untracked).ToList();
+            try
+            {
+                if (untracked.Count > 0)
+                {
+                    // Git needs an index entry before it can include a new file in a path-limited commit.
+                    additions = await WriteCommitFlowPathspecAsync(untracked, true).ConfigureAwait(false);
+                    var add = new Commands.Command
+                    {
+                        WorkingDirectory = repo,
+                        Context = repo,
+                        Args = $"--literal-pathspecs add --intent-to-add --pathspec-file-nul --pathspec-from-file={additions.Quoted()}",
+                    };
+                    if (!await add.Use(log).ExecAsync().ConfigureAwait(false))
+                        return false;
+                }
+                committed = await new Commands.Commit(repo, message, false, false, false, false, paths).Use(log).RunAsync().ConfigureAwait(false);
+                return committed;
+            }
+            finally
+            {
+                DeleteTempFile(additions);
+                DeleteTempFile(paths);
+                if (!committed && additions != null)
+                {
+                    // A rejected commit must not turn new files into tracked ones. Never
+                    // reset entries a hook or another client has since staged normally.
+                    var status = await new Commands.QueryLocalChanges(repo, false).GetResultAsync().ConfigureAwait(false);
+                    var intents = status.Where(c => c.Index == Models.ChangeState.None &&
+                        c.WorkTree == Models.ChangeState.Added).Select(c => c.Path).ToHashSet(StringComparer.Ordinal);
+                    var cleanup = untracked.Where(c => intents.Contains(c.Path)).ToList();
+                    if (cleanup.Count > 0)
+                    {
+                        var file = await WriteCommitFlowPathspecAsync(cleanup, true).ConfigureAwait(false);
+                        try
+                        {
+                            await new Commands.Command
+                            {
+                                WorkingDirectory = repo,
+                                Context = repo,
+                                Args = $"--literal-pathspecs reset --pathspec-file-nul --pathspec-from-file={file.Quoted()}",
+                            }.Use(log).ExecAsync().ConfigureAwait(false);
+                        }
+                        finally { DeleteTempFile(file); }
+                    }
+                }
+            }
+        }
+
+        private async Task<bool> PushPendingAsync(SubmoduleCommitFlowNode node, Models.ICommandLog log)
+        {
+            var pending = _pendingPushes[node.RepoPath];
+            var branch = await new Commands.QueryCurrentBranch(node.RepoPath).GetResultAsync();
+            var head = await new Commands.QueryRevisionByRefName(node.RepoPath, "HEAD").GetResultAsync();
+            if (string.IsNullOrEmpty(head) || branch != pending.Branch || head != pending.Head)
+            {
+                log.AppendLine("Push stopped: the checked out branch or commit changed.");
+                _repo.SendNotification($"Push stopped. Expected {pending.Branch} at {ShortenSHA(pending.Head)}.", true);
+                return false;
+            }
+
+            var pushed = await new Commands.Push(node.RepoPath, pending.Branch, pending.Remote, pending.RemoteBranch,
+                false, node.Children.Count > 0, pending.SetTracking, false, false).Use(log).RunAsync();
+            if (pushed)
+            {
+                _pendingPushes.Remove(node.RepoPath);
+                if (_undoCommits.TryGetValue(node.DisplayPath, out var undo))
+                    _undoCommits[node.DisplayPath] = undo with { WasPushed = true };
+            }
+            return pushed;
+        }
+
+        public async Task KeepCommitLocalAsync()
+        {
+            var node = _selectedNode;
+            if (!CanRetryPush || !await App.AskConfirmAsync(App.Text("CommitFlow.KeepLocalConfirm")) ||
+                node != _selectedNode || !CanRetryPush)
+                return;
+
+            _pendingPushes.Remove(node.RepoPath);
+            await RefreshParentChainAfterCommitAsync(node);
+        }
+
+        public async Task RetryPushAsync()
+        {
+            if (!CanRetryPush)
+                return;
+
+            var node = _selectedNode;
+            using var lockWatcher = _repo.LockWatcher();
+            var log = _repo.CreateLog($"Commit Flow - retry push {node.DisplayPath}");
+            log.RepositoryPath = node.RepoPath;
+            IsCommitting = true;
+            var pushed = false;
+            try
+            {
+                pushed = await PushPendingAsync(node, log);
+                if (pushed)
+                {
+                    ShowFlowToast($"Pushed {node.DisplayPath}.");
+                    await RefreshParentChainAfterCommitAsync(node);
+                }
+            }
+            catch (Exception ex)
+            {
+                log.AppendLine(ex.Message);
+                _repo.SendNotification(ex.Message, true);
+            }
+            finally
+            {
+                log.Complete(pushed);
+                IsCommitting = false;
+            }
         }
 
         public async Task UndoSelectedNodeCommitAsync()
@@ -891,9 +946,10 @@ namespace SourceGit.ViewModels
                 if (succ)
                 {
                     _donePaths.Remove(node.DisplayPath);
+                    _pendingPushes.Remove(node.RepoPath);
                     _undoCommits.Remove(node.DisplayPath);
                     _changeCache.Remove(node.DisplayPath);
-                    CommitMessage = string.Empty;
+                    SetGeneratedMessage(string.Empty);
                     OnPropertyChanged(nameof(CanUndoSelectedNodeCommit));
                     OnPropertyChanged(nameof(UndoCommitToolTip));
                     ShowFlowToast($"Undid commit for {node.DisplayPath}.");
@@ -1063,7 +1119,7 @@ namespace SourceGit.ViewModels
         private async Task RefreshParentChainAfterCommitAsync(SubmoduleCommitFlowNode committedNode)
         {
             var version = Interlocked.Increment(ref _version);
-            var parents = new List<SubmoduleCommitFlowNode>();
+            var affected = new List<SubmoduleCommitFlowNode> { committedNode };
             var parentPath = committedNode.ParentDisplayPath;
             while (!string.IsNullOrWhiteSpace(parentPath))
             {
@@ -1071,26 +1127,25 @@ namespace SourceGit.ViewModels
                 if (parent == null)
                     break;
 
-                parents.Add(parent);
+                affected.Add(parent);
                 parentPath = parent.ParentDisplayPath;
             }
 
-            if (parents.Count == 0)
-            {
-                Summary = BuildSummary(_allNodes);
-                SetScanning(false);
-                return;
-            }
-
             SetScanning(true);
-            Summary = $"Refreshing {parents.Count} affected parent node(s)...";
+            Summary = $"Refreshing {affected.Count} affected repositories...";
 
             try
             {
-                var statuses = await Task.WhenAll(parents.Select(async parent =>
+                if (committedNode.Depth == 0)
+                {
+                    _repo.RefreshBranches();
+                    _repo.RefreshCommits();
+                    _repo.RefreshWorkingCopyChanges();
+                }
+                var statuses = await Task.WhenAll(affected.Select(async parent =>
                     (Node: parent, Status: await QueryNodeStatusAsync(parent).ConfigureAwait(false)))).ConfigureAwait(false);
 
-                await Dispatcher.UIThread.InvokeAsync(() =>
+                await Dispatcher.UIThread.InvokeAsync(async () =>
                 {
                     if (version != _version)
                         return;
@@ -1103,7 +1158,12 @@ namespace SourceGit.ViewModels
 
                     Nodes = BuildVisibleNodes(_allNodes);
                     UpdateRecommendedNode();
-                    SelectedNode = PickNextActionNode(Nodes) ?? committedNode;
+                    var next = committedNode.ChangeCount > 0 || committedNode.State == SubmoduleCommitFlowNodeState.PushFailed
+                        ? committedNode : PickNextActionNode(Nodes) ?? committedNode;
+                    if (ReferenceEquals(SelectedNode, next))
+                        await LoadSelectedNodeChangesAsync();
+                    else
+                        SelectedNode = next;
                     Summary = BuildSummary(_allNodes);
                     SetScanning(false);
                 });
@@ -1176,7 +1236,7 @@ namespace SourceGit.ViewModels
                 changes);
         }
 
-        private static void ApplyNodeStatus(SubmoduleCommitFlowNode node, NodeStatus status)
+        private void ApplyNodeStatus(SubmoduleCommitFlowNode node, NodeStatus status)
         {
             node.Branch = status.Branch;
             node.Head = status.Head;
@@ -1187,7 +1247,7 @@ namespace SourceGit.ViewModels
             node.ChangeCount = status.ChangeCount;
             node.FileChangeCount = status.FileChangeCount;
             node.SubmodulePointerChangeCount = status.SubmodulePointerChangeCount;
-            node.State = status.State;
+            node.State = _pendingPushes.ContainsKey(node.RepoPath) ? SubmoduleCommitFlowNodeState.PushFailed : status.State;
         }
 
         private async Task LoadSelectedNodeChangesAsync(IReadOnlySet<string> selectedChangeKeys = null)
@@ -1245,10 +1305,11 @@ namespace SourceGit.ViewModels
             node.ChangeCount = changes.Count;
             node.FileChangeCount = fileChangeCount;
             node.SubmodulePointerChangeCount = submodulePointerChangeCount;
-            node.State = ResolveNodeState(node, changes);
+            node.State = _pendingPushes.ContainsKey(node.RepoPath) ? SubmoduleCommitFlowNodeState.PushFailed : ResolveNodeState(node, changes);
             if (node.State == SubmoduleCommitFlowNodeState.Clean && HasActionableDescendant(node))
                 node.State = SubmoduleCommitFlowNodeState.HasChildChanges;
-            CommitMessage = BuildDefaultCommitMessage(node, GetIncludedChanges());
+            SetGeneratedMessage(_drafts.TryGetValue(node.RepoPath, out var draft)
+                ? draft : BuildDefaultCommitMessage(node, GetIncludedChanges()));
             if (changes.Count > 0 && _selectedChanges.Count == 0)
                 SelectedChanges = [changes[0]];
             NotifyCommitPlanChanged();
@@ -1261,11 +1322,11 @@ namespace SourceGit.ViewModels
             return _changes.Where(x => x.IsCommitFlowIncluded).ToList();
         }
 
-        private List<Models.Change> GetExcludedStagedChanges()
+        private void SetGeneratedMessage(string message)
         {
-            return _changes
-                .Where(x => !x.IsCommitFlowIncluded && x.Index != Models.ChangeState.None)
-                .ToList();
+            _settingMessage = true;
+            try { CommitMessage = message; }
+            finally { _settingMessage = false; }
         }
 
         private void SaveCommitIncludeState()
@@ -1625,19 +1686,23 @@ namespace SourceGit.ViewModels
             return idx >= 0 ? path[(idx + 1)..] : path;
         }
 
-        private static async Task<string> WriteCommitFlowPathspecAsync(List<Models.Change> changes)
+        private static async Task<string> WriteCommitFlowPathspecAsync(List<Models.Change> changes, bool forCommit = false)
         {
             var paths = new HashSet<string>(StringComparer.Ordinal);
             foreach (var change in changes)
             {
-                if (!string.IsNullOrWhiteSpace(change.OriginalPath))
+                if (!string.IsNullOrWhiteSpace(change.OriginalPath) &&
+                    (!forCommit || change.Index == Models.ChangeState.Renamed || change.WorkTree == Models.ChangeState.Renamed))
                     paths.Add(change.OriginalPath);
                 if (!string.IsNullOrWhiteSpace(change.Path))
                     paths.Add(change.Path);
             }
 
             var pathspecFile = Path.GetTempFileName();
-            await File.WriteAllLinesAsync(pathspecFile, paths).ConfigureAwait(false);
+            if (forCommit)
+                await File.WriteAllTextAsync(pathspecFile, string.Join('\0', paths) + '\0').ConfigureAwait(false);
+            else
+                await File.WriteAllLinesAsync(pathspecFile, paths).ConfigureAwait(false);
             return pathspecFile;
         }
 
@@ -1706,7 +1771,7 @@ namespace SourceGit.ViewModels
 
         private SubmoduleCommitFlowNode GetNextActionNodeAfterSelected()
         {
-            if (_nodes.Count == 0)
+            if (_nodes.Count == 0 || ExcludedChangeCount > 0 || HasPendingPush)
                 return null;
 
             return PickNextActionNode(_nodes.Where(x => !ReferenceEquals(x, _selectedNode)));
@@ -1720,6 +1785,9 @@ namespace SourceGit.ViewModels
             if (scanning > 0)
                 return $"Scanning status {nodes.Count - scanning}/{nodes.Count}...";
 
+            var failed = nodes.Count(x => x.State == SubmoduleCommitFlowNodeState.PushFailed);
+            if (failed > 0)
+                return $"Push failed: {failed} / Other pending: {dirty}";
             return dirty == 0
                 ? $"All clean. {done} committed."
                 : $"{dirty} repositories pending";
@@ -1775,6 +1843,7 @@ namespace SourceGit.ViewModels
                 or SubmoduleCommitFlowNodeState.HasSubmodulePointerChanges
                 or SubmoduleCommitFlowNodeState.HasMixedChanges
                 or SubmoduleCommitFlowNodeState.Done
+                or SubmoduleCommitFlowNodeState.PushFailed
                 or SubmoduleCommitFlowNodeState.Error;
         }
 
@@ -2012,6 +2081,7 @@ namespace SourceGit.ViewModels
                 return;
 
             _isScanning = value;
+            OnPropertyChanged(nameof(CanRetryPush));
             OnPropertyChanged(nameof(IsLoading));
             OnPropertyChanged(nameof(CanCommitSelectedNode));
             OnPropertyChanged(nameof(CommitButtonToolTip));
@@ -2028,6 +2098,7 @@ namespace SourceGit.ViewModels
                 return;
 
             _isLoadingChanges = value;
+            OnPropertyChanged(nameof(CanRetryPush));
             OnPropertyChanged(nameof(CanOpenExternalDiff));
             OnPropertyChanged(nameof(IsLoading));
             OnPropertyChanged(nameof(CanCommitSelectedNode));
@@ -2052,6 +2123,9 @@ namespace SourceGit.ViewModels
 
         private void NotifyCommitPlanChanged()
         {
+            OnPropertyChanged(nameof(HasPendingPush));
+            OnPropertyChanged(nameof(CanRetryPush));
+            OnPropertyChanged(nameof(PendingPushText));
             OnPropertyChanged(nameof(CommitTargetSummary));
             OnPropertyChanged(nameof(CommitAvailabilityText));
             OnPropertyChanged(nameof(CommitPlanPreview));
@@ -2069,6 +2143,9 @@ namespace SourceGit.ViewModels
 
             if (_isCommitting)
                 return "Commit Flow is already running a commit.";
+
+            if (HasPendingPush)
+                return PendingPushText;
 
             if (withPush && !_selectedNode.HasPushRemote)
                 return "Commit & Push is unavailable because no push-capable remote target was found for this branch.";
@@ -2162,6 +2239,10 @@ namespace SourceGit.ViewModels
         private sealed record NodeBuildResult(List<SubmoduleCommitFlowNode> Nodes, string Warning);
         private sealed record UndoCommit(string BeforeHead, string AfterHead, string Message, bool WasPushed, string Remote, string RemoteBranch);
 
+        private sealed record PendingPush(string Head, string Branch, string Remote, string RemoteBranch, bool SetTracking);
+        private readonly Dictionary<string, PendingPush> _pendingPushes = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> _drafts;
+        private bool _settingMessage;
         private readonly Repository _repo;
         private List<SubmoduleCommitFlowNode> _allNodes = [];
         private List<SubmoduleCommitFlowNode> _nodes = [];

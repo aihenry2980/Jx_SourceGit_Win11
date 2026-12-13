@@ -9,6 +9,8 @@ namespace SourceGit.Models
 {
     public class RepositoryUIStates
     {
+        public Dictionary<string, string> CommitFlowDrafts { get; set; } = [];
+
         public HistoryShowFlags HistoryShowFlags
         {
             get;

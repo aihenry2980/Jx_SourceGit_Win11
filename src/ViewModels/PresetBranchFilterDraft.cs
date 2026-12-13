@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 
@@ -83,6 +84,59 @@ namespace SourceGit.ViewModels
         {
             _repo = repo;
             Reset();
+        }
+
+        public IReadOnlyList<Models.BranchFilterPreset> Presets => _repo.Settings?.BranchFilterPresets ?? [];
+
+        public Models.BranchFilterPreset FindPreset(string name) =>
+            Presets.FirstOrDefault(p => string.Equals(p.Name, name?.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        public string MatchingPresetName => HasChanges ? null : Presets.FirstOrDefault(p =>
+            p.ExactNames == ExactNames && p.ContainsPatterns == ContainsPatterns && p.ExcludeNames == ExcludeNames)?.Name;
+
+        public void SavePreset(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+                return;
+
+            if (HasChanges)
+                Apply();
+            var previous = FindPreset(name);
+            var preset = new Models.BranchFilterPreset(name.Trim(), ExactNames, ContainsPatterns, ExcludeNames);
+            _repo.Settings.BranchFilterPresets = Presets.Where(p => p != previous).Append(preset)
+                .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            PresetsChanged();
+        }
+
+        public void DeletePreset(Models.BranchFilterPreset preset)
+        {
+            _repo.Settings.BranchFilterPresets = Presets.Where(p => p != preset).ToList();
+            PresetsChanged();
+        }
+
+        private void PresetsChanged()
+        {
+            _repo.Settings.Save();
+            OnPropertyChanged(nameof(Presets));
+            OnPropertyChanged(nameof(MatchingPresetName));
+        }
+
+        public void LoadPreset(Models.BranchFilterPreset preset)
+        {
+            if (!Presets.Contains(preset))
+                return;
+
+            // Replace all rules together so an intermediate combination is never applied.
+            _synchronizing = true;
+            try
+            {
+                ExactInput = ContainsInput = ExcludeInput = string.Empty;
+                ExactNames = preset.ExactNames;
+                ContainsPatterns = preset.ContainsPatterns;
+                ExcludeNames = preset.ExcludeNames;
+            }
+            finally { _synchronizing = false; }
+            Apply();
         }
 
         public void Reset()
@@ -172,7 +226,11 @@ namespace SourceGit.ViewModels
             .Concat((input ?? string.Empty).Split(['\r', '\n', '\t', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             .Distinct(StringComparer.Ordinal));
 
-        private void NotifyChanges() => OnPropertyChanged(nameof(HasChanges));
+        private void NotifyChanges()
+        {
+            OnPropertyChanged(nameof(HasChanges));
+            OnPropertyChanged(nameof(MatchingPresetName));
+        }
 
         private readonly Repository _repo;
         private string _exactNames = string.Empty;

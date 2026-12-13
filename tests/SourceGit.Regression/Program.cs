@@ -63,6 +63,13 @@ internal static partial class Program
         Application.Current.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
         CommitGraph.SetDefaultPens();
 
+        if (args is ["--flow-presets"])
+        {
+            TestFlowAndPresets();
+            Console.WriteLine($"PASS: {_checks} flow and preset checks. Previews: {_root}");
+            return;
+        }
+
         if (args is ["--logs-ux"])
         {
             TestLogUx();
@@ -388,6 +395,7 @@ internal static partial class Program
         TestTabHighlightPresentation();
         TestCrashReports();
         TestFilterEncodingUx();
+        TestFlowAndPresets();
         TestWorkflowUx();
         TestWorkspaceStyle();
         TestUpstreamBranchPinningMerge();

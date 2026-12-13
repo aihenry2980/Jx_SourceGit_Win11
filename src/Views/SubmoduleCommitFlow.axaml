@@ -14,7 +14,7 @@
     <Thickness x:Key="ExpanderHeaderPadding">8,0</Thickness>
   </UserControl.Resources>
   <Grid>
-    <Grid x:Name="LayoutRootGrid">
+    <Grid x:Name="LayoutRootGrid" IsEnabled="{Binding !IsCommitting}">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="360" MinWidth="240"/>
         <ColumnDefinition Width="4"/>
@@ -297,9 +297,7 @@
                        TextTrimming="CharacterEllipsis"
                        ToolTip.Tip="{Binding CommitIncludeSummary}"
                        Foreground="{DynamicResource Brush.FG2}">
-              <Run Text="{Binding IncludedChangeCount}"/>
-              <Run Text="/"/>
-              <Run Text="{Binding Changes, Converter={x:Static c:ListConverters.ToCount}}"/>
+              <Run Text="{Binding CommitIncludeSummary}"/>
             </TextBlock>
 
             <CheckBox Grid.Column="1" VerticalAlignment="Center"
@@ -445,6 +443,7 @@
                               CommitMessage="{Binding CommitMessage, Mode=TwoWay}"/>
 
       <Expander Grid.Row="3"
+              IsVisible="{Binding !HasPendingPush}"
               Margin="0,6,0,0"
               HorizontalAlignment="Stretch"
               HorizontalContentAlignment="Stretch"
@@ -463,12 +462,23 @@
 
       <StackPanel Grid.Row="4" Margin="0,8,0,0" Spacing="4">
         <SelectableTextBlock Text="{Binding CommitTargetSummary}"
+                             IsVisible="{Binding !HasPendingPush}"
                              FontWeight="SemiBold"
                              TextWrapping="Wrap"/>
         <TextBlock Text="{Binding CommitAvailabilityText}"
                    TextWrapping="Wrap"
                    Foreground="{DynamicResource Brush.FG2}"
                    IsVisible="{Binding CommitAvailabilityText, Converter={x:Static c:StringConverters.IsNotNullOrWhitespace}}"/>
+        <Border IsVisible="{Binding HasPendingPush}" BorderBrush="DarkOrange" BorderThickness="1"
+                Background="#20FF8C00" Padding="8,4" CornerRadius="4">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <TextBlock Text="{Binding PendingPushText}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <Button Grid.Column="1" Classes="flat" Content="{DynamicResource Text.CommitFlow.KeepLocal}" Click="OnKeepLocalClicked"
+                    IsEnabled="{Binding CanRetryPush}" Padding="10,3"/>
+            <Button Grid.Column="2" Classes="flat primary" Content="{DynamicResource Text.CommitFlow.Retry}" Click="OnRetryPushClicked"
+                    IsEnabled="{Binding CanRetryPush}" Padding="10,3"/>
+          </Grid>
+        </Border>
         <WrapPanel HorizontalAlignment="Right">
           <Border Margin="0,4,8,0"
                   Background="Transparent"
@@ -484,6 +494,7 @@
             </Button>
           </Border>
           <Border Margin="0,4,8,0"
+                  IsVisible="{Binding !HasPendingPush}"
                   Background="Transparent"
                   ToolTip.Tip="{Binding CommitAndPushButtonToolTip}">
             <Button Classes="flat"
@@ -503,6 +514,7 @@
                          Margin="0,4,8,0"
                          IsVisible="{Binding IsCommitting}"/>
           <Border Margin="0,4,0,0"
+                  IsVisible="{Binding !HasPendingPush}"
                   Background="Transparent"
                   ToolTip.Tip="{Binding CommitButtonToolTip}">
             <Button Classes="flat primary"
@@ -529,6 +541,7 @@
             CornerRadius="8"
             Background="{Binding ToastBackground}"
             Opacity="{Binding ToastOpacity}"
+            IsHitTestVisible="False"
             IsVisible="{Binding IsToastVisible}"
             BoxShadow="0 6 20 0 #66000000">
       <Border.Transitions>

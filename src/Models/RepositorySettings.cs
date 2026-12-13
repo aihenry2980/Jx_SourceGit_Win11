@@ -11,6 +11,8 @@ using Avalonia.Collections;
 
 namespace SourceGit.Models
 {
+    public sealed record BranchFilterPreset(string Name, string ExactNames, string ContainsPatterns, string ExcludeNames);
+
     public class RepositorySettings
     {
         public string DefaultRemote
@@ -96,6 +98,8 @@ namespace SourceGit.Models
             get;
             set;
         } = "---";
+
+        public List<BranchFilterPreset> BranchFilterPresets { get; set; } = [];
 
         public string PresetBranchExactNames
         {
