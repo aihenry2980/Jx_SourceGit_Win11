@@ -1480,7 +1480,7 @@ namespace SourceGit.Views
             {
                 using var lockWatcher = repo.LockWatcher();
 
-                var file = Path.Combine(repo.GitDir, "info", "exclude");
+                var file = Path.Combine(repo.GitCommonDir, "info", "exclude");
                 var parent = Path.GetDirectoryName(file);
                 if (!string.IsNullOrEmpty(parent) && !Directory.Exists(parent))
                     Directory.CreateDirectory(parent);

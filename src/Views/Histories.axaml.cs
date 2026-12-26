@@ -1423,16 +1423,16 @@ namespace SourceGit.Views
                     var menu = CreateContextMenuForMultipleCommits(repo, commits);
                     menu.Open(CommitListContainer);
                 }
-                else if (selected.Count == 1)
+                else if (commits.Count == 1)
                 {
                     var menu = CreateContextMenuForSingleCommit(repo, commits[0], IsCommitSHAContextSource(e.Source), GetPreferredDecoratorFromContextSource(e));
-                    menu.Open(CommitListContainer);
+                    menu?.Open(CommitListContainer);
                 }
             }
             else if (e.Source is Control elem)
             {
                 var headersPresenter = CommitListContainer.FindDescendantOfType<DataGridColumnHeadersPresenter>();
-                if (!headersPresenter.IsVisualAncestorOf(elem))
+                if (headersPresenter == null || !headersPresenter.IsVisualAncestorOf(elem))
                     return;
 
                 if (DataContext is not ViewModels.Histories vm)

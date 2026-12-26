@@ -12,10 +12,10 @@ namespace SourceGit.Commands
             Configure(repo, remote, noTags, force, prune, recurseSubmodules, null);
         }
 
-        public Fetch(string repo, Models.Remote remote, bool noTags, bool force, bool prune = false, bool recurseSubmodules = false)
+        public Fetch(string repo, Models.Remote remote, bool noTags, bool force, bool prune = false, bool recurseSubmodules = false, bool unshallow = false)
         {
             SSHKey = remote.PrivateSSHKey;
-            Configure(repo, remote.Name, noTags, force, prune, recurseSubmodules, null);
+            Configure(repo, remote.Name, noTags, force, prune, recurseSubmodules, null, unshallow);
         }
 
         public Fetch(string repo, string remote, bool noTags, bool force, bool prune, bool recurseSubmodules, IEnumerable<string> refspecs)
@@ -72,14 +72,14 @@ namespace SourceGit.Commands
             return await ExecAsync().ConfigureAwait(false);
         }
 
-        private void Configure(string repo, string remote, bool noTags, bool force, bool prune, bool recurseSubmodules, IEnumerable<string> refspecs)
+        private void Configure(string repo, string remote, bool noTags, bool force, bool prune, bool recurseSubmodules, IEnumerable<string> refspecs, bool unshallow = false)
         {
             WorkingDirectory = repo;
             Context = repo;
-            Args = BuildArgs(remote, noTags, force, prune, recurseSubmodules, refspecs, true);
+            Args = BuildArgs(remote, noTags, force, prune, recurseSubmodules, refspecs, true, unshallow);
         }
 
-        private static string BuildArgs(string remote, bool noTags, bool force, bool prune, bool recurseSubmodules, IEnumerable<string> refspecs, bool includeTags)
+        private static string BuildArgs(string remote, bool noTags, bool force, bool prune, bool recurseSubmodules, IEnumerable<string> refspecs, bool includeTags, bool unshallow = false)
         {
             var builder = new StringBuilder(512);
             builder.Append("fetch --progress --verbose ");
@@ -87,6 +87,8 @@ namespace SourceGit.Commands
                 builder.Append(noTags ? "--no-tags " : "--tags ");
             if (force)
                 builder.Append("--force ");
+            if (unshallow)
+                builder.Append("--unshallow ");
             if (prune)
                 builder.Append("--prune ");
             if (recurseSubmodules)

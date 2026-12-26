@@ -292,7 +292,7 @@ namespace SourceGit.ViewModels
                 });
             }
 
-            _repoLocalIgnoreFile = Path.Combine(_repo.GitDir, "info", "exclude");
+            _repoLocalIgnoreFile = Path.Combine(_repo.GitCommonDir, "info", "exclude");
             if (File.Exists(_repoLocalIgnoreFile))
             {
                 try

@@ -7,6 +7,50 @@ using SourceGit.ViewModels;
 
 internal static partial class Program
 {
+    private static void TestShallowFetchAndWorktreeIgnore()
+    {
+        var source = NewRepository("Full history");
+        Git(source, "commit", "--allow-empty", "-m", "First");
+        Git(source, "commit", "--allow-empty", "-m", "Second");
+        var path = Path.Combine(_root, "Shallow clone");
+        Git(_root, "clone", "--no-local", "--depth=1", source, path);
+        var repo = Open(path);
+        try
+        {
+            WaitUntil(() => repo.IsShallow, "Shallow clone was not detected");
+            var fetch = new Fetch(repo) { Unshallow = true };
+            Check(fetch.IsShallow && Wait(fetch.Sure()) && Git(path, "rev-list", "--count", "HEAD") == "2",
+                "Fetch from a shallow clone retrieves full history");
+            WaitUntil(() => !repo.IsShallow, "Fetch did not clear the shallow flag");
+            var prune = new SourceGit.Commands.Fetch(path, repo.Remotes.Single(), true, false, true);
+            Check(prune.Args.Contains("--prune") && !prune.Args.Contains("--unshallow"),
+                "Pruning remains independent of unshallow");
+
+            using var watcherLock = repo.LockWatcher();
+            var first = (Task)Invoke(repo, "RefreshWorkingCopyChangesAsync", false);
+            File.WriteAllText(Path.Combine(path, "new.txt"), "new");
+            var next = (Task)Invoke(repo, "RefreshWorkingCopyChangesAsync", true);
+            Wait(first);
+            Check(ReferenceEquals(first, next) && repo.LocalChangesCount == 1,
+                "Overlapping refreshes wait for the final working copy state");
+        }
+        finally { repo.Close(); }
+
+        var linked = Path.Combine(_root, "Linked worktree");
+        Git(source, "worktree", "add", "-b", "linked", linked);
+        var worktree = new Repository(false, linked, Git(linked, "rev-parse", "--absolute-git-dir"));
+        worktree.Open();
+        try
+        {
+            var ignore = new AddToIgnore(worktree, "private.txt");
+            ignore.StorageFile = ignore.StorageFiles.Single(f => f.Kind == SourceGit.Models.GitIgnoreFileKind.Private);
+            Check(Wait(ignore.Sure()) && Git(linked, "check-ignore", "private.txt") == "private.txt" &&
+                Git(source, "check-ignore", "private.txt") == "private.txt",
+                "Private ignore rules from linked worktrees use the common Git directory");
+        }
+        finally { worktree.Close(); }
+    }
+
     private static void TestDecemberUpstreamUiFixes()
     {
         var prefs = Preferences.Instance;

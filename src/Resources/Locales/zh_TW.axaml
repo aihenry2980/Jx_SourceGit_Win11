@@ -456,6 +456,7 @@
   <x:String x:Key="Text.Repository.FetchAndPruneRecursively" xml:space="preserve">Fetch and prune recursively</x:String>
   <x:String x:Key="Text.Repository.FetchRecursively" xml:space="preserve">Fetch recursively</x:String>
   <x:String x:Key="Text.Repository.UpdateSubmodulesRecursively" xml:space="preserve">Submodules update recursively</x:String>
+  <x:String x:Key="Text.Fetch.Unshallow" xml:space="preserve">提取完整歷史 (unshallow)</x:String>
   <x:String x:Key="Text.File.Binary" xml:space="preserve">二進位檔案</x:String>
   <x:String x:Key="Text.File.HexViewer" xml:space="preserve">檢視內容</x:String>
   <x:String x:Key="Text.File.HexViewer.GotoAddress" xml:space="preserve">前往地址...</x:String>

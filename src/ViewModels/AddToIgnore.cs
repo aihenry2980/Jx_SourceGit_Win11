@@ -75,7 +75,7 @@ namespace SourceGit.ViewModels
             using var lockWatcher = _repo.LockWatcher();
             ProgressDescription = "Adding Ignored File(s) ...";
 
-            var file = StorageFile.GetFullPath(_repo.FullPath, _repo.GitDir);
+            var file = StorageFile.GetFullPath(_repo.FullPath, StorageFile.Kind == Models.GitIgnoreFileKind.Private ? _repo.GitCommonDir : _repo.GitDir);
             if (string.IsNullOrWhiteSpace(file))
             {
                 ProgressDescription = "Custom ignore file path is empty.";

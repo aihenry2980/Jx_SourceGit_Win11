@@ -183,6 +183,7 @@ internal static partial class Program
 
         if (args is ["--december-upstream-merge"])
         {
+            TestShallowFetchAndWorktreeIgnore();
             TestDecemberUpstreamUiFixes();
             TestLauncherTitleIntegration();
             Console.WriteLine($"PASS: {_checks} December upstream merge checks. Isolated data and previews: {_root}");
@@ -416,6 +417,7 @@ internal static partial class Program
         TestProductivityRefinements();
         TestBranchSubmoduleProductivity();
         TestFetchFeedbackAndCompactMenus();
+        TestShallowFetchAndWorktreeIgnore();
         TestDecemberUpstreamUiFixes();
         TestLauncherTitleIntegration();
         Console.WriteLine($"PASS: {_checks} checks. Isolated data and preview: {_root}");

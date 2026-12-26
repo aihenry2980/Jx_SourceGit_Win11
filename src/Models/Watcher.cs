@@ -44,6 +44,8 @@ namespace SourceGit.Models
                 combined.Filter = "*";
                 combined.NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.DirectoryName | NotifyFilters.FileName;
                 combined.IncludeSubdirectories = true;
+                if (OperatingSystem.IsWindows())
+                    combined.InternalBufferSize = 64 * 1024;
                 combined.Created += OnRepositoryChanged;
                 combined.Renamed += OnRepositoryChanged;
                 combined.Changed += OnRepositoryChanged;
@@ -60,6 +62,8 @@ namespace SourceGit.Models
                 wc.Filter = "*";
                 wc.NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.DirectoryName | NotifyFilters.FileName;
                 wc.IncludeSubdirectories = true;
+                if (OperatingSystem.IsWindows())
+                    wc.InternalBufferSize = 64 * 1024;
                 wc.Created += OnWorkingCopyChanged;
                 wc.Renamed += OnWorkingCopyChanged;
                 wc.Changed += OnWorkingCopyChanged;
@@ -72,6 +76,8 @@ namespace SourceGit.Models
                 git.Filter = "*";
                 git.NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.DirectoryName | NotifyFilters.FileName;
                 git.IncludeSubdirectories = true;
+                if (OperatingSystem.IsWindows())
+                    git.InternalBufferSize = 64 * 1024;
                 git.Created += OnGitDirChanged;
                 git.Renamed += OnGitDirChanged;
                 git.Changed += OnGitDirChanged;
@@ -86,16 +92,33 @@ namespace SourceGit.Models
             _timer = new Timer(Tick, null, 100, 100);
 
             // Starts filesystem watchers in another thread to avoid UI blocking
-            Task.Run(() =>
+            var watchers = _watchers.ToArray();
+            Task.Run(async () =>
             {
-                try
+                foreach (var watcher in watchers)
                 {
-                    foreach (var watcher in _watchers)
+                    if (Volatile.Read(ref _disposed) != 0)
+                        return;
+
+                    try
+                    {
                         watcher.EnableRaisingEvents = true;
-                }
-                catch
-                {
-                    // Ignore exceptions. This may occur while `Dispose` is called.
+                    }
+                    catch
+                    {
+                        // May fail if disposed or the path is temporarily unavailable. Retry once.
+                        try
+                        {
+                            await Task.Delay(500).ConfigureAwait(false);
+                            if (Volatile.Read(ref _disposed) != 0)
+                                return;
+                            watcher.EnableRaisingEvents = true;
+                        }
+                        catch
+                        {
+                            // Give up. Manual refresh (F5) still works.
+                        }
+                    }
                 }
             });
         }
@@ -256,17 +279,24 @@ namespace SourceGit.Models
 
         private void OnRepositoryChanged(object o, FileSystemEventArgs e)
         {
-            if (Volatile.Read(ref _disposed) != 0 || string.IsNullOrEmpty(e.Name) || e.Name.Equals(".git", StringComparison.Ordinal))
-                return;
+            try
+            {
+                if (Volatile.Read(ref _disposed) != 0 || string.IsNullOrEmpty(e.Name) || e.Name.Equals(".git", StringComparison.Ordinal))
+                    return;
 
-            var name = e.Name.Replace('\\', '/').TrimEnd('/');
-            if (name.EndsWith("/.git", StringComparison.Ordinal))
-                return;
+                var name = e.Name.Replace('\\', '/').TrimEnd('/');
+                if (name.EndsWith("/.git", StringComparison.Ordinal))
+                    return;
 
-            if (name.StartsWith(".git/", StringComparison.Ordinal))
-                HandleGitDirFileChanged(name.Substring(5));
-            else
-                HandleWorkingCopyFileChanged(name, e.FullPath);
+                if (name.StartsWith(".git/", StringComparison.Ordinal))
+                    HandleGitDirFileChanged(name.Substring(5));
+                else
+                    HandleWorkingCopyFileChanged(name, e.FullPath);
+            }
+            catch
+            {
+                // Never let an exception escape on the FileSystemWatcher thread.
+            }
         }
 
         /// <summary>
@@ -277,6 +307,22 @@ namespace SourceGit.Models
         {
             if (Volatile.Read(ref _disposed) != 0)
                 return;
+
+            // Try to re-arm the watcher. On Windows the underlying directory handle can be
+            // lost (directory renamed/recreated, removable drive hiccup), after which the
+            // watcher stops raising events permanently.
+            if (o is FileSystemWatcher watcher)
+            {
+                try
+                {
+                    watcher.EnableRaisingEvents = false;
+                    watcher.EnableRaisingEvents = true;
+                }
+                catch
+                {
+                    // The watcher may be disposed or the path permanently gone.
+                }
+            }
 
             var desired = DateTime.Now.AddSeconds(1).ToFileTime();
             Interlocked.Exchange(ref _updateBranch, desired);
@@ -289,25 +335,39 @@ namespace SourceGit.Models
 
         private void OnGitDirChanged(object o, FileSystemEventArgs e)
         {
-            if (Volatile.Read(ref _disposed) != 0 || string.IsNullOrEmpty(e.Name))
-                return;
+            try
+            {
+                if (Volatile.Read(ref _disposed) != 0 || string.IsNullOrEmpty(e.Name))
+                    return;
 
-            var name = e.Name.Replace('\\', '/').TrimEnd('/');
-            HandleGitDirFileChanged(name);
+                var name = e.Name.Replace('\\', '/').TrimEnd('/');
+                HandleGitDirFileChanged(name);
+            }
+            catch
+            {
+                // Never let an exception escape on the FileSystemWatcher thread.
+            }
         }
 
         private void OnWorkingCopyChanged(object o, FileSystemEventArgs e)
         {
-            if (Volatile.Read(ref _disposed) != 0 || string.IsNullOrEmpty(e.Name))
-                return;
+            try
+            {
+                if (Volatile.Read(ref _disposed) != 0 || string.IsNullOrEmpty(e.Name))
+                    return;
 
-            var name = e.Name.Replace('\\', '/').TrimEnd('/');
-            if (name.Equals(".git", StringComparison.Ordinal) ||
-                name.StartsWith(".git/", StringComparison.Ordinal) ||
-                name.EndsWith("/.git", StringComparison.Ordinal))
-                return;
+                var name = e.Name.Replace('\\', '/').TrimEnd('/');
+                if (name.Equals(".git", StringComparison.Ordinal) ||
+                    name.StartsWith(".git/", StringComparison.Ordinal) ||
+                    name.EndsWith("/.git", StringComparison.Ordinal))
+                    return;
 
-            HandleWorkingCopyFileChanged(name, e.FullPath);
+                HandleWorkingCopyFileChanged(name, e.FullPath);
+            }
+            catch
+            {
+                // Never let an exception escape on the FileSystemWatcher thread.
+            }
         }
 
         private void HandleGitDirFileChanged(string name)

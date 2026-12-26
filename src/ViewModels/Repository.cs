@@ -49,6 +49,12 @@ namespace SourceGit.ViewModels
             get;
         }
 
+        public bool IsShallow
+        {
+            get => _isShallow;
+            private set => SetProperty(ref _isShallow, value);
+        }
+
         public string FullPath
         {
             get;
@@ -57,6 +63,11 @@ namespace SourceGit.ViewModels
         public string GitDir
         {
             get;
+        }
+
+        public string GitCommonDir
+        {
+            get => _gitCommonDir;
         }
 
         public Models.RepositorySettings Settings
@@ -1571,6 +1582,10 @@ namespace SourceGit.ViewModels
 
             Task.Run(async () =>
             {
+                var isShallow = IsShallowRepository();
+                if (isShallow != _isShallow)
+                    Dispatcher.UIThread.Post(() => IsShallow = isShallow);
+
                 var issuetrackers = new List<Models.IssueTracker>();
                 await new Commands.IssueTracker(FullPath, true).ReadAllAsync(issuetrackers, true).ConfigureAwait(false);
                 await new Commands.IssueTracker(FullPath, false).ReadAllAsync(issuetrackers, false).ConfigureAwait(false);
@@ -2595,6 +2610,13 @@ namespace SourceGit.ViewModels
 
         private async Task RefreshAfterFetchAsync(bool refsMayBeDeleted)
         {
+            _ = Task.Run(() =>
+            {
+                var isShallow = IsShallowRepository();
+                if (isShallow != _isShallow)
+                    Dispatcher.UIThread.Post(() => IsShallow = isShallow);
+            });
+
             if (refsMayBeDeleted)
             {
                 // A prune can invalidate refs used by active history filters. Reconcile
@@ -2620,6 +2642,11 @@ namespace SourceGit.ViewModels
                 RefreshWorkingCopyChangesAsync(false)).ConfigureAwait(false);
             _watcher?.MarkBranchUpdated();
             _watcher?.MarkWorkingCopyUpdated();
+        }
+
+        public bool IsShallowRepository()
+        {
+            return File.Exists(Path.Combine(_gitCommonDir, "shallow"));
         }
 
         public void NavigateToCommit(string sha, bool isDelayMode = false)
@@ -3794,21 +3821,36 @@ namespace SourceGit.ViewModels
 
         private Task RefreshWorkingCopyChangesAsync(bool bypassUntrackedCache)
         {
-            if (IsBare)
-                return Task.CompletedTask;
-
-            if (_cancellationRefreshWorkingCopyChanges is { IsCancellationRequested: false })
-                _cancellationRefreshWorkingCopyChanges.Cancel();
-
-            _cancellationRefreshWorkingCopyChanges = new CancellationTokenSource();
-            var token = _cancellationRefreshWorkingCopyChanges.Token;
-            var noOptionalLocks = Interlocked.Add(ref _queryLocalChangesTimes, 1) > 1;
-
-            return Task.Run(async () =>
+            lock (_workingCopyRefreshLock)
             {
+                if (IsBare || _workingCopy == null || _uiStates == null)
+                    return Task.CompletedTask;
+
+                // Pull awaits the whole refresh, including any coalesced watcher events.
+                if (_workingCopyRefreshTask is { IsCompleted: false } && !_cancellationRefreshWorkingCopyChanges.IsCancellationRequested)
+                {
+                    _pendingWorkingCopyRefresh = true;
+                    _pendingBypassUntrackedCache |= bypassUntrackedCache;
+                    return _workingCopyRefreshTask;
+                }
+
+                _cancellationRefreshWorkingCopyChanges = new CancellationTokenSource();
+                var token = _cancellationRefreshWorkingCopyChanges.Token;
+                _pendingWorkingCopyRefresh = false;
+                _pendingBypassUntrackedCache = false;
+                _workingCopyRefreshTask = Task.Run(() => RunWorkingCopyRefreshAsync(bypassUntrackedCache, token), token);
+                return _workingCopyRefreshTask;
+            }
+        }
+
+        private async Task RunWorkingCopyRefreshAsync(bool bypassUntrackedCache, CancellationToken token)
+        {
+            while (!token.IsCancellationRequested && _uiStates is { } states)
+            {
+                var noOptionalLocks = Interlocked.Add(ref _queryLocalChangesTimes, 1) > 1;
                 var changes = await new Commands.QueryLocalChanges(
                     FullPath,
-                    _uiStates.IncludeUntrackedInLocalChanges,
+                    states.IncludeUntrackedInLocalChanges,
                     noOptionalLocks,
                     !bypassUntrackedCache)
                     .WithCancellation(token)
@@ -3823,7 +3865,7 @@ namespace SourceGit.ViewModels
 
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    if (token.IsCancellationRequested)
+                    if (_workingCopy == null || token.IsCancellationRequested || _pendingWorkingCopyRefresh)
                         return;
 
                     _workingCopy.SetData(changes);
@@ -3833,7 +3875,23 @@ namespace SourceGit.ViewModels
                     GetOwnerPage()?.ChangeDirtyState(Models.DirtyState.HasLocalChanges, changes.Count == 0);
                     RefreshSuperProjectSubmodulePointer();
                 });
-            }, token);
+
+                lock (_workingCopyRefreshLock)
+                {
+                    if (token.IsCancellationRequested)
+                        return;
+
+                    if (!_pendingWorkingCopyRefresh)
+                    {
+                        _workingCopyRefreshTask = null;
+                        return;
+                    }
+
+                    bypassUntrackedCache |= _pendingBypassUntrackedCache;
+                    _pendingWorkingCopyRefresh = false;
+                    _pendingBypassUntrackedCache = false;
+                }
+            }
         }
 
         public void RefreshStashes()
@@ -6701,6 +6759,7 @@ namespace SourceGit.ViewModels
         private Models.RepositoryUIStates _uiStates = null;
         private Models.FilterMode _historyFilterMode = Models.FilterMode.None;
         private bool _hasAllowedSignersFile = false;
+        private bool _isShallow = false;
         private ulong _queryLocalChangesTimes = 0;
 
         private Models.Watcher _watcher = null;
@@ -6769,6 +6828,10 @@ namespace SourceGit.ViewModels
         private CancellationTokenSource _cancellationRefreshBranches = null;
         private CancellationTokenSource _cancellationRefreshTags = null;
         private CancellationTokenSource _cancellationRefreshWorkingCopyChanges = null;
+        private readonly object _workingCopyRefreshLock = new();
+        private Task _workingCopyRefreshTask;
+        private volatile bool _pendingWorkingCopyRefresh;
+        private bool _pendingBypassUntrackedCache;
         private CancellationTokenSource _cancellationRefreshCommits = null;
         private readonly object _refreshCommitsLock = new();
         private readonly SemaphoreSlim _refreshCommitsGate = new(1, 1);
