@@ -110,6 +110,7 @@ namespace SourceGit.ViewModels
                 }
             }
 
+            await _repo.RefreshAfterRefChangeAsync(workingCopyChanged: true);
             log.Complete();
             return true;
         }

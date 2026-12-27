@@ -80,7 +80,8 @@ namespace SourceGit.ViewModels
                     .Use(log)
                     .PopAsync("stash@{0}");
 
-            log.Complete();
+            await _repo.RefreshAfterRefChangeAsync(workingCopyChanged: true);
+            log.Complete(succ);
             return succ;
         }
 

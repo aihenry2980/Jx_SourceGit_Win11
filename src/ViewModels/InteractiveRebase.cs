@@ -402,7 +402,8 @@ namespace SourceGit.ViewModels
                 .Use(log)
                 .ExecAsync();
 
-            log.Complete();
+            await _repo.RefreshAfterRefChangeAsync(workingCopyChanged: true);
+            log.Complete(succ);
             return succ;
         }
 

@@ -189,36 +189,29 @@ namespace SourceGit.ViewModels
             var log = _repo.CreateLog(logName);
             Use(log);
 
-            bool succ;
-            var checkoutSucceeded = !_checkoutBeforeRebase;
-            using (var lockWatcher = _repo.LockWatcher())
+            using var operationLock = _repo.LockWatcher();
+            var checkoutSucceeded = true;
+            if (_checkoutBeforeRebase)
             {
-                if (_checkoutBeforeRebase)
-                {
-                    log.AppendLine($"=== Checkout `{Current.Name}` ===");
-                    succ = await new Commands.Checkout(_repo.FullPath)
-                        .Use(log)
-                        .BranchAsync(Current.Name, false);
-                    checkoutSucceeded = succ;
-                }
-                else
-                {
-                    succ = true;
-                }
+                log.AppendLine($"=== Checkout `{Current.Name}` ===");
+                checkoutSucceeded = await new Commands.Checkout(_repo.FullPath)
+                    .Use(log)
+                    .BranchAsync(Current.Name, false);
+            }
 
-                if (succ)
-                {
-                    ProgressDescription = forcePushAfterSuccess ? "Rebasing before force push ..." : "Rebasing ...";
-                    succ = await new Commands.Rebase(_repo.FullPath, _revision, AutoStash, NoVerify)
-                        .Use(log)
-                        .ExecAsync();
-                }
+            var succ = checkoutSucceeded;
+            if (succ)
+            {
+                ProgressDescription = forcePushAfterSuccess ? "Rebasing before force push ..." : "Rebasing ...";
+                succ = await new Commands.Rebase(_repo.FullPath, _revision, AutoStash, NoVerify)
+                    .Use(log)
+                    .ExecAsync();
             }
 
             if (succ && UpdateSubmodulesRecursivelyAfterOperation)
             {
                 log.AppendLine("=== Update submodules recursively after rebase ===");
-                succ = await _repo.RunUpdateSubmodulesRecursivelyAsync(log).ConfigureAwait(false);
+                succ = await _repo.RunUpdateSubmodulesRecursivelyAsync(log);
             }
 
             var rebaseSucceeded = succ;
@@ -227,7 +220,6 @@ namespace SourceGit.ViewModels
                 ProgressDescription = $"Force pushing {Current.Name} -> {_forcePushRemote.Name}/{_forcePushRemoteBranch.Name} ...";
                 log.AppendLine($"=== Force push `{Current.Name}` to `{_forcePushRemote.Name}/{_forcePushRemoteBranch.Name}` with lease ===");
 
-                using var lockWatcher = _repo.LockWatcher();
                 succ = await new Commands.Push(
                     _repo.FullPath,
                     Current.Name,
@@ -240,17 +232,12 @@ namespace SourceGit.ViewModels
                     false).Use(log).RunAsync();
             }
 
-            if (succ)
-                _repo.RefreshSuperProjectSubmodulePointer();
-
-            log.Complete();
-
-            if (_checkoutBeforeRebase && checkoutSucceeded)
-                _repo.RefreshAfterCheckoutBranch(Current);
+            await _repo.RefreshAfterRefChangeAsync(workingCopyChanged: true,
+                checkedOut: _checkoutBeforeRebase && checkoutSucceeded ? Current : null);
+            log.Complete(succ);
 
             if (forcePushAfterSuccess)
             {
-                _repo.MarkBranchesDirtyManually();
                 if (succ)
                     _repo.SendNotification($"Rebased `{Current.Name}` and force-pushed it to `{_forcePushRemote.Name}/{_forcePushRemoteBranch.Name}`.");
                 else if (!checkoutSucceeded)

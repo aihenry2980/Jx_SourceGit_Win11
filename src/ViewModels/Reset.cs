@@ -41,30 +41,26 @@ namespace SourceGit.ViewModels
             var log = _repo.CreateLog($"Reset HEAD to '{To.SHA}'");
             Use(log);
 
-            bool succ;
-            using (var lockWatcher = _repo.LockWatcher())
-            {
-                succ = await new Commands.Reset(_repo.FullPath, To.SHA, SelectedMode.Arg)
-                    .Use(log)
-                    .ExecAsync();
-            }
+            using var lockWatcher = _repo.LockWatcher();
+            var succ = await new Commands.Reset(_repo.FullPath, To.SHA, SelectedMode.Arg)
+                .Use(log)
+                .ExecAsync();
 
             if (succ)
             {
                 if (UpdateSubmodulesRecursivelyAfterOperation)
                 {
                     log.AppendLine("=== Update submodules recursively after reset ===");
-                    succ = await _repo.RunUpdateSubmodulesRecursivelyAsync(log).ConfigureAwait(false);
+                    succ = await _repo.RunUpdateSubmodulesRecursivelyAsync(log);
                 }
                 else
                 {
                     await _repo.AutoUpdateSubmodulesAsync(log);
                 }
-
-                _repo.RefreshSuperProjectSubmodulePointer();
             }
 
-            log.Complete();
+            await _repo.RefreshAfterRefChangeAsync(workingCopyChanged: true);
+            log.Complete(succ);
             return succ;
         }
 

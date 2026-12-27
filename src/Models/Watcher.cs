@@ -128,10 +128,11 @@ namespace SourceGit.Models
             return new LockContext(this);
         }
 
-        public void MarkBranchUpdated()
+        public void MarkBranchUpdated(bool includeWorkingCopy = true)
         {
             Interlocked.Exchange(ref _updateBranch, 0);
-            Interlocked.Exchange(ref _updateWC, 0);
+            if (includeWorkingCopy)
+                Interlocked.Exchange(ref _updateWC, 0);
         }
 
         public void MarkTagUpdated()

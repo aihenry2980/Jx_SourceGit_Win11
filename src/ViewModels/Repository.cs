@@ -2634,14 +2634,39 @@ namespace SourceGit.ViewModels
             _watcher?.MarkBranchUpdated();
         }
 
-        public async Task RefreshAfterPullAsync()
+        public async Task RefreshAfterRefChangeAsync(bool workingCopyChanged, Models.Branch checkedOut = null)
         {
-            await Task.WhenAll(
-                RefreshBranchesAsync(),
-                RefreshCommitsAsync(true),
-                RefreshWorkingCopyChangesAsync(false)).ConfigureAwait(false);
-            _watcher?.MarkBranchUpdated();
-            _watcher?.MarkWorkingCopyUpdated();
+            if (_uiStates is not { } states || _histories == null)
+                return;
+
+            // Consume only events covered by this refresh. Later edits must still reach the watcher.
+            _watcher?.MarkBranchUpdated(workingCopyChanged);
+            try
+            {
+                // History filters and remote decorations depend on the new branch snapshot.
+                await RefreshBranchesAsync();
+                if (_uiStates != states)
+                    return;
+
+                if (checkedOut != null && _historyFilterMode == Models.FilterMode.Included &&
+                    !states.IsCoveredByFolderFilter(checkedOut.FullName, Models.FilterType.LocalBranchFolder))
+                    IncludeBranchInHistoryFilter(checkedOut, false);
+
+                var history = RefreshCommitsAsync(true);
+                if (workingCopyChanged)
+                {
+                    RefreshWorktrees();
+                    await Task.WhenAll(history, RefreshWorkingCopyChangesAsync(false));
+                }
+                else
+                {
+                    await history;
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Repository closed or another refresh took over after Git completed.
+            }
         }
 
         public bool IsShallowRepository()

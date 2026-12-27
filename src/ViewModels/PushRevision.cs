@@ -50,9 +50,9 @@ namespace SourceGit.ViewModels
                 RemoteBranch,
                 Force).WithCancellation(token).Use(log).ExecAsync();
 
-            log.Complete();
-
             _cancellation = null;
+            await _repo.RefreshAfterRefChangeAsync(workingCopyChanged: false);
+            log.Complete(succ && !token.IsCancellationRequested);
             return succ;
         }
 

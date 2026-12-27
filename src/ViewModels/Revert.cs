@@ -35,6 +35,7 @@ namespace SourceGit.ViewModels
                 .Use(log)
                 .ExecAsync();
 
+            await _repo.RefreshAfterRefChangeAsync(workingCopyChanged: true);
             log.Complete();
             return true;
         }

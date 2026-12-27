@@ -129,10 +129,11 @@ namespace SourceGit.ViewModels
             var rs = await ExecuteAsync(log, true);
             log.Complete(rs);
 
-            if (_repo.SelectedViewIndex == 0)
+            if (rs && _repo.SelectedViewIndex == 0)
             {
-                var head = await new Commands.QueryRevisionByRefName(_repo.FullPath, "HEAD").GetResultAsync();
-                _repo.NavigateToCommit(head, true);
+                var head = _repo.CurrentBranch?.Head;
+                if (!string.IsNullOrEmpty(head))
+                    _repo.NavigateToCommit(head);
             }
 
             return rs;
@@ -206,12 +207,12 @@ namespace SourceGit.ViewModels
                     return false;
             }
 
-            await _repo.RefreshAfterPullAsync().ConfigureAwait(false);
             return true;
             }
             finally
             {
                 _cancellation = null;
+                await _repo.RefreshAfterRefChangeAsync(workingCopyChanged: true);
             }
         }
 

@@ -113,10 +113,7 @@ namespace SourceGit.ViewModels
                 }
 
                 await _repo.AutoUpdateSubmodulesAsync(log);
-                _repo.RefreshSuperProjectSubmodulePointer();
             }
-
-            log.Complete();
 
             if (succ && _repo.SelectedViewIndex == 0)
             {
@@ -124,6 +121,8 @@ namespace SourceGit.ViewModels
                 _repo.NavigateToCommit(head, true);
             }
 
+            await _repo.RefreshAfterRefChangeAsync(workingCopyChanged: true);
+            log.Complete(succ);
             return true;
         }
 

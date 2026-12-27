@@ -63,6 +63,14 @@ internal static partial class Program
         Application.Current.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
         CommitGraph.SetDefaultPens();
 
+        if (args is ["--ref-refresh"])
+        {
+            TestRefRefresh();
+            TestPatchMergeIntegration();
+            Console.WriteLine($"PASS: {_checks} operation refresh checks.");
+            return;
+        }
+
         if (args is ["--flow-presets"])
         {
             TestFlowAndPresets();
@@ -375,6 +383,7 @@ internal static partial class Program
         TestSubmoduleCommitFolding();
         TestFocusBranchMergeIntegration();
         TestMergedRepositoryStatus();
+        TestRefRefresh();
         TestPatchMergeIntegration();
         TestNovemberUpstreamMerge();
         TestWelcomeUpstreamMerge();

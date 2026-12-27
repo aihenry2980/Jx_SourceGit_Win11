@@ -190,9 +190,9 @@ namespace SourceGit.ViewModels
                 ForcePush,
                 NoVerify).WithCancellation(token).Use(log).ExecAsync();
 
-            log.Complete(succ && !token.IsCancellationRequested);
-
             _cancellation = null;
+            await _repo.RefreshAfterRefChangeAsync(workingCopyChanged: false);
+            log.Complete(succ && !token.IsCancellationRequested);
             return succ;
         }
 

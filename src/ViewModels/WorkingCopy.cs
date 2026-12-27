@@ -609,6 +609,7 @@ namespace SourceGit.ViewModels
 
                 CommitMessage = string.Empty;
                 IsCommitting = false;
+                await _repo.RefreshAfterRefChangeAsync(workingCopyChanged: true);
             }
             else
             {
@@ -629,6 +630,7 @@ namespace SourceGit.ViewModels
 
                 CommitMessage = string.Empty;
                 IsCommitting = false;
+                await _repo.RefreshAfterRefChangeAsync(workingCopyChanged: true);
             }
             else
             {
@@ -649,6 +651,7 @@ namespace SourceGit.ViewModels
 
                 CommitMessage = string.Empty;
                 IsCommitting = false;
+                await _repo.RefreshAfterRefChangeAsync(workingCopyChanged: true);
             }
             else
             {

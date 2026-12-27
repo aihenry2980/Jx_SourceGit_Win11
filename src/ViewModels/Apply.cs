@@ -122,7 +122,8 @@ namespace SourceGit.ViewModels
 
             var extra = ThreeWayMerge ? "--3way" : string.Empty;
             var succ = false;
-            if (!_fromClipboard && _canCreateCommit && CommitChanges)
+            var createsCommit = !_fromClipboard && _canCreateCommit && CommitChanges;
+            if (createsCommit)
             {
                 _repo.ClearCommitMessage();
 
@@ -141,6 +142,11 @@ namespace SourceGit.ViewModels
 
             if (_fromClipboard)
                 File.Delete(finalPatchFile);
+
+            if (createsCommit)
+                await _repo.RefreshAfterRefChangeAsync(workingCopyChanged: true);
+            else
+                _repo.MarkWorkingCopyDirtyManually();
 
             return succ;
         }
