@@ -26,5 +26,10 @@
         ///     The minimal version of Git that supports the `git replay` command.
         /// </summary>
         public static readonly System.Version REPLAY = new(2, 44, 0);
+
+        /// <summary>
+        ///     The minimal version of Git that supports the `format.encodeEmailHeaders` config option.
+        /// </summary>
+        public static readonly System.Version ENCODE_EMAIL_HEADERS = new(2, 27, 0);
     }
 }

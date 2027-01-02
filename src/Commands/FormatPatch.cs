@@ -7,7 +7,9 @@
             WorkingDirectory = repo;
             Context = repo;
             Editor = EditorType.None;
-            Args = $"format-patch {commit} -1 --output={saveTo.Quoted()}";
+            var noEncode = Native.OS.GitVersion >= Models.GitVersions.ENCODE_EMAIL_HEADERS ?
+                "-c format.encodeEmailHeaders=false " : string.Empty;
+            Args = $"{noEncode}format-patch {commit} -1 --output={saveTo.Quoted()}";
         }
     }
 }
