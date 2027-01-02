@@ -122,12 +122,33 @@ namespace SourceGit.ViewModels
             set => _repo.Settings.EnableRecursiveWhenAutoUpdatingSubmodules = value;
         }
 
-        public bool EnableAutoFetch
+        public bool OverrideAutoFetch
         {
-            get => _repo.Settings.EnableAutoFetch;
+            get => _repo.Settings.OverrideAutoFetch;
             set
             {
-                if (_repo.Settings.EnableAutoFetch == value)
+                if (OverrideAutoFetch == value)
+                    return;
+
+                // Start an override at the displayed values, never silently re-enable a pull.
+                _repo.Settings.EnableAutoFetch = EnableAutoFetch;
+                _repo.Settings.AutoFetchInterval = _repo.EffectiveAutoFetchInterval;
+                _repo.Settings.EnableAutoSyncAll = false;
+                _repo.Settings.OverrideAutoFetch = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(EnableAutoFetch));
+                OnPropertyChanged(nameof(EnableAutoSyncAll));
+                OnPropertyChanged(nameof(AutoFetchInterval));
+                OnPropertyChanged(nameof(AutoBackgroundOperationEnabled));
+            }
+        }
+
+        public bool EnableAutoFetch
+        {
+            get => _repo.EffectiveAutoFetch;
+            set
+            {
+                if (!OverrideAutoFetch || _repo.Settings.EnableAutoFetch == value)
                     return;
 
                 _repo.Settings.EnableAutoFetch = value;
@@ -142,10 +163,10 @@ namespace SourceGit.ViewModels
 
         public bool EnableAutoSyncAll
         {
-            get => _repo.Settings.EnableAutoSyncAll;
+            get => _repo.EffectiveAutoSyncAll;
             set
             {
-                if (_repo.Settings.EnableAutoSyncAll == value)
+                if (!OverrideAutoFetch || _repo.Settings.EnableAutoSyncAll == value)
                     return;
 
                 _repo.Settings.EnableAutoSyncAll = value;
@@ -160,10 +181,10 @@ namespace SourceGit.ViewModels
 
         public int? AutoFetchInterval
         {
-            get => _repo.Settings.AutoFetchInterval;
+            get => _repo.EffectiveAutoFetchInterval;
             set
             {
-                if (value is null || value < 1)
+                if (!OverrideAutoFetch || value is null || value < 1)
                     return;
 
                 var interval = (int)value;

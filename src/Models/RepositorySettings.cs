@@ -39,6 +39,15 @@ namespace SourceGit.Models
             set;
         } = string.Empty;
 
+        // Older settings have no override flag. Preserve their custom schedules.
+        public bool OverrideAutoFetch
+        {
+            get => _overrideAutoFetch ??= EnableAutoFetch || EnableAutoSyncAll || AutoFetchInterval != 10;
+            set => _overrideAutoFetch = value;
+        }
+
+        private bool? _overrideAutoFetch;
+
         public bool EnableAutoFetch
         {
             get;

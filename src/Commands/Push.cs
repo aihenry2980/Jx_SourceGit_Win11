@@ -110,10 +110,7 @@ namespace SourceGit.Commands
 
             var localName = BranchName(_source);
             var remoteName = BranchName(_destination);
-            if (string.Equals(localName, remoteName, StringComparison.Ordinal))
-                return true;
-
-            if (!_knownLocalBranch)
+            if (!_knownLocalBranch && localName != remoteName)
             {
                 // Some callers push a revision (e.g. undo); only named local branches need this warning.
                 var branches = await new QueryBranches(WorkingDirectory).GetResultAsync().ConfigureAwait(false);
@@ -129,17 +126,26 @@ namespace SourceGit.Commands
                 }
 
                 localName = local.Name;
-                if (string.Equals(localName, remoteName, StringComparison.Ordinal))
-                    return true;
             }
+
+            // A retry or a long rebase can outlive the configuration used in the UI.
+            var config = await new Config(WorkingDirectory).ReadAllAsync(StringComparer.Ordinal).ConfigureAwait(false);
+            if (!config.TryGetValue($"branch.{localName}.pushremote", out var expected) || string.IsNullOrEmpty(expected))
+                config.TryGetValue($"branch.{localName}.remote", out expected);
+
+            if (!string.IsNullOrEmpty(expected) && expected != ".")
+                expected = Models.BranchPushTarget.FindRemote(QueryRemotes.Parse(config), expected)?.Name ?? expected;
+            var changedRemote = !string.IsNullOrEmpty(expected) && expected != "." && expected != _destinationRemote;
+            if (localName == remoteName && !changedRemote)
+                return true;
 
             if (CancellationToken.IsCancellationRequested)
                 return false;
 
             var confirmed = await App.AskConfirmBranchPushAsync(WorkingDirectory, localName,
-                _destinationRemote, remoteName, _force, CancellationToken).ConfigureAwait(false);
+                _destinationRemote, remoteName, _force, CancellationToken, changedRemote ? expected : null).ConfigureAwait(false);
             if (!confirmed)
-                Log?.AppendLine("Push canceled: branch-name mismatch was not confirmed.");
+                Log?.AppendLine("Push canceled: destination mismatch was not confirmed.");
             return confirmed;
         }
 

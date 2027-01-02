@@ -1208,17 +1208,15 @@ namespace SourceGit.ViewModels
             var setPushTracking = false;
             if (!string.IsNullOrWhiteSpace(branch))
             {
-                var remotes = await new Commands.QueryRemotes(node.RepoPath).GetResultAsync().ConfigureAwait(false);
-                if (TrySplitUpstream(upstream, out pushRemote, out pushRemoteBranch) &&
-                    IsPushServerRemote(remotes, pushRemote))
+                var config = await new Commands.Config(node.RepoPath).ReadAllAsync(StringComparer.Ordinal).ConfigureAwait(false);
+                var remotes = Commands.QueryRemotes.Parse(config);
+                var target = Models.BranchPushTarget.Resolve(config, remotes, branch, upstream,
+                    node.Depth == 0 ? _repo.Settings?.DefaultRemote : null);
+                if (target != null && IsPushServerRemoteURL(target.Remote.PushURL ?? target.Remote.URL))
                 {
-                    setPushTracking = false;
-                }
-                else
-                {
-                    pushRemote = PickPushRemote(remotes);
-                    pushRemoteBranch = string.IsNullOrWhiteSpace(pushRemote) ? string.Empty : branch;
-                    setPushTracking = !string.IsNullOrWhiteSpace(pushRemote);
+                    pushRemote = target.Remote.Name;
+                    pushRemoteBranch = target.Branch;
+                    setPushTracking = target.SetTracking;
                 }
             }
 
@@ -1990,23 +1988,6 @@ namespace SourceGit.ViewModels
             return single.Length <= 96 ? single : $"{single.Substring(0, 93)}...";
         }
 
-        private static string PickPushRemote(List<Models.Remote> remotes)
-        {
-            var serverRemotes = remotes
-                .Where(x => IsPushServerRemoteURL(x.URL))
-                .ToList();
-
-            return serverRemotes.Find(x => x.Name.Equals("origin", StringComparison.Ordinal))?.Name ??
-                serverRemotes.FirstOrDefault()?.Name ??
-                string.Empty;
-        }
-
-        private static bool IsPushServerRemote(List<Models.Remote> remotes, string name)
-        {
-            var remote = remotes.Find(x => x.Name.Equals(name, StringComparison.Ordinal));
-            return remote != null && IsPushServerRemoteURL(remote.URL);
-        }
-
         private static bool IsPushServerRemoteURL(string url)
         {
             if (string.IsNullOrWhiteSpace(url))
@@ -2016,23 +1997,6 @@ namespace SourceGit.ViewModels
                 url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
                 url.StartsWith("git://", StringComparison.OrdinalIgnoreCase) ||
                 Models.Remote.IsSSH(url);
-        }
-
-        private static bool TrySplitUpstream(string upstream, out string remote, out string branch)
-        {
-            remote = string.Empty;
-            branch = string.Empty;
-
-            if (string.IsNullOrWhiteSpace(upstream))
-                return false;
-
-            var idx = upstream.IndexOf('/');
-            if (idx <= 0 || idx == upstream.Length - 1)
-                return false;
-
-            remote = upstream.Substring(0, idx);
-            branch = upstream.Substring(idx + 1);
-            return true;
         }
 
         private static double ClampLayoutWidth(double width, double min, double max)

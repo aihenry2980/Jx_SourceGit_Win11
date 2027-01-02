@@ -3236,13 +3236,17 @@ namespace SourceGit.ViewModels
             return Task.Run(async () =>
             {
                 var branches = await new Commands.QueryBranches(FullPath).GetResultAsync().ConfigureAwait(false);
-                var remotes = await new Commands.QueryRemotes(FullPath).GetResultAsync().ConfigureAwait(false);
+                var config = await new Commands.Config(FullPath).ReadAllAsync(StringComparer.Ordinal).ConfigureAwait(false);
+                var remotes = Commands.QueryRemotes.Parse(config);
+                var pushConfig = config.Where(pair => pair.Key.StartsWith("branch.", StringComparison.Ordinal))
+                    .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
 
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     if (token.IsCancellationRequested)
                         return;
 
+                    BranchPushConfig = pushConfig;
                     Remotes = remotes;
                     Branches = branches;
                     InvalidatePresetBranchFilterMatchCache();
@@ -5639,6 +5643,8 @@ namespace SourceGit.ViewModels
                 NotifyAccentColorChanged();
             else if (e.PropertyName == nameof(Preferences.DisableBackgroundTasks))
                 EnsureBackgroundTaskState();
+            else if (e.PropertyName is nameof(Preferences.EnableAutoFetch) or nameof(Preferences.AutoFetchInterval))
+                EnsureAutoFetchTimerState();
             else if (e.PropertyName == nameof(Preferences.RecursiveSubmoduleDisplayDepth))
                 RefreshSubmodules();
             else if (e.PropertyName == nameof(Preferences.RefreshSubmoduleStatusByDefault))
@@ -5672,6 +5678,8 @@ namespace SourceGit.ViewModels
                 App.RaiseException(string.Empty, $"Failed to start watcher for repository: '{FullPath}'. You may need to press 'F5' to refresh repository manually!\n\nReason: {ex.Message}");
             }
         }
+
+        internal Dictionary<string, string> BranchPushConfig { get; private set; } = [];
 
         private string GetPreferredRemoteName()
         {
@@ -6582,6 +6590,19 @@ namespace SourceGit.ViewModels
             }
         }
 
+        public bool EffectiveAutoFetch => _settings is { OverrideAutoFetch: true }
+            ? _settings.EnableAutoFetch
+            : Preferences.Instance.EnableAutoFetch;
+
+        public int EffectiveAutoFetchInterval => _settings is { OverrideAutoFetch: true }
+            ? Math.Clamp(_settings.AutoFetchInterval, 1, 60)
+            : Preferences.Instance.AutoFetchInterval;
+
+        public bool EffectiveAutoSyncAll => _settings is { OverrideAutoFetch: true, EnableAutoSyncAll: true };
+
+        public bool CanAutoFetch => _settings != null && !Preferences.Instance.DisableBackgroundTasks &&
+            (EffectiveAutoFetch || EffectiveAutoSyncAll);
+
         private async Task AutoFetchOnUIThread()
         {
             if (IsAutoFetching)
@@ -6591,7 +6612,7 @@ namespace SourceGit.ViewModels
 
             try
             {
-                if (_settings is not { } || (!_settings.EnableAutoFetch && !_settings.EnableAutoSyncAll) || !CanCreatePopup())
+                if (!CanAutoFetch || !CanCreatePopup())
                 {
                     _lastFetchTime = DateTime.Now;
                     return;
@@ -6602,7 +6623,7 @@ namespace SourceGit.ViewModels
                     return;
 
                 var now = DateTime.Now;
-                var desire = _lastFetchTime.AddMinutes(_settings.AutoFetchInterval);
+                var desire = _lastFetchTime.AddMinutes(EffectiveAutoFetchInterval);
                 if (desire > now)
                     return;
 
@@ -6613,6 +6634,13 @@ namespace SourceGit.ViewModels
                         remotes.Add(r.Name);
                 }
 
+                var isAutoSyncAll = EffectiveAutoSyncAll;
+                if (!isAutoSyncAll && !_uiStates.FetchAllRemotes)
+                {
+                    var preferred = GetPreferredRemoteName();
+                    remotes.RemoveAll(name => name != preferred);
+                }
+
                 if (remotes.Count == 0)
                     return;
 
@@ -6620,7 +6648,6 @@ namespace SourceGit.ViewModels
                 var selectedTargets = _settings.HasConfiguredRecursiveSubmoduleUpdateTargets
                     ? _settings.GetRecursiveSubmoduleUpdateTargets()
                     : null;
-                var isAutoSyncAll = _settings.EnableAutoSyncAll;
                 AutoBackgroundOperationText = isAutoSyncAll ? "Auto Sync All" : App.Text("Repository.AutoFetching");
                 log = CreateLog(isAutoSyncAll ? "Auto Sync All" : "Auto-Fetch");
 
@@ -6643,22 +6670,12 @@ namespace SourceGit.ViewModels
                         RefreshWorkingCopyChanges();
                     }
                 }
-                else if (_uiStates.FetchAllRemotes)
+                else
                 {
                     var succ = true;
                     foreach (var remote in remotes)
                         succ &= await new Commands.Fetch(FullPath, remote, false, _settings.AutoFetchPrune).Use(log).RunAsync();
 
-                    if (succ)
-                        MarkFetched();
-                }
-                else
-                {
-                    var remote = GetPreferredRemoteName();
-                    if (string.IsNullOrEmpty(remote))
-                        return;
-
-                    var succ = await new Commands.Fetch(FullPath, remote, false, _settings.AutoFetchPrune).Use(log).RunAsync();
                     if (succ)
                         MarkFetched();
                 }
@@ -6677,9 +6694,7 @@ namespace SourceGit.ViewModels
 
         public void EnsureAutoFetchTimerState()
         {
-            if (Preferences.Instance.DisableBackgroundTasks ||
-                _settings is not { } ||
-                (!_settings.EnableAutoFetch && !_settings.EnableAutoSyncAll))
+            if (!CanAutoFetch)
             {
                 _autoFetchTimer?.Dispose();
                 _autoFetchTimer = null;

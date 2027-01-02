@@ -534,7 +534,7 @@
             <TextBlock Classes="tab_header" Text="{DynamicResource Text.Preferences.Git}"/>
           </TabItem.Header>
 
-          <Grid Margin="8" RowDefinitions="32,32,32,32,32,32,32,32,Auto,32,32" ColumnDefinitions="Auto,*">
+          <Grid Margin="8" RowDefinitions="32,32,32,32,32,32,32,32,Auto,32,32,32" ColumnDefinitions="Auto,*">
             <TextBlock Grid.Row="0" Grid.Column="0"
                        Text="{DynamicResource Text.Preferences.Git.Path}"
                        HorizontalAlignment="Right"
@@ -656,11 +656,11 @@
                          Text="{DynamicResource Text.Configure.Git.AutoFetchIntervalSuffix}" />
             </StackPanel>
 
-            <TextBlock Grid.Row="10" Grid.Column="0"
+            <TextBlock Grid.Row="11" Grid.Column="0"
                        Text="Recursive submodule depth"
                        HorizontalAlignment="Right"
                        Margin="0,0,16,0"/>
-            <NumericUpDown Grid.Row="10" Grid.Column="1"
+            <NumericUpDown Grid.Row="11" Grid.Column="1"
                            Minimum="1"
                            Maximum="20"
                            Increment="1"

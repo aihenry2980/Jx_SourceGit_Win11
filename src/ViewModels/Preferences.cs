@@ -658,15 +658,15 @@ namespace SourceGit.ViewModels
 
         public bool EnableAutoFetch
         {
-            get;
-            set;
-        } = false;
+            get => _enableAutoFetch;
+            set => SetProperty(ref _enableAutoFetch, value);
+        }
 
         public int AutoFetchInterval
         {
-            get;
-            set;
-        } = 10;
+            get => _autoFetchInterval;
+            set => SetProperty(ref _autoFetchInterval, Math.Clamp(value, 1, 60));
+        }
 
         public bool IgnoreWhitespaceChangesInDiff
         {
@@ -1549,6 +1549,8 @@ namespace SourceGit.ViewModels
         private bool _useGitHubStyleAvatar = true;
         private bool _showAuthorTimeInGraph = false;
         private bool _disableBackgroundTasks = false;
+        private bool _enableAutoFetch;
+        private int _autoFetchInterval = 10;
         private bool _refreshSubmoduleStatusByDefault = false;
         private string _presetBranchExactNames = string.Empty;
         private string _presetBranchContainsPatterns = string.Empty;

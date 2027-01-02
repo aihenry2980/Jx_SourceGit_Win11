@@ -225,6 +225,9 @@ namespace SourceGit.ViewModels
                 cmdline = cmdline.Replace($"${i + 1}", param.GetValue());
             }
 
+            if (!CustomAction.WaitForExit)
+                return StartDetachedAsync(cmdline);
+
             var log = _repo.CreateLog(CustomAction.Name);
             log.AutoCloseOnSuccess = true;
             Use(log);
@@ -269,22 +272,24 @@ namespace SourceGit.ViewModels
             };
         }
 
-        private void Run(string args)
+        private async Task<bool> StartDetachedAsync(string args)
         {
-            var start = new ProcessStartInfo();
-            start.FileName = CustomAction.Executable;
-            start.Arguments = args;
-            start.UseShellExecute = false;
-            start.CreateNoWindow = true;
-            start.WorkingDirectory = _repo.FullPath;
-
             try
             {
-                Process.Start(start);
+                var start = new ProcessStartInfo(CustomAction.Executable, args)
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    WorkingDirectory = _repo.FullPath,
+                };
+                // Dispose the process handle, not the child. No output pipes or watcher lock.
+                using var process = await Task.Run(() => Process.Start(start));
+                return process != null;
             }
             catch (Exception e)
             {
                 _repo.SendNotification(e.Message, true);
+                return false;
             }
         }
 

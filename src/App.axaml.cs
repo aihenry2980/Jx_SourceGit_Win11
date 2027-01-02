@@ -166,17 +166,17 @@ namespace SourceGit
         }
 
         public static async Task<bool> AskConfirmBranchPushAsync(string repo, string local, string remote, string destination,
-            bool force, System.Threading.CancellationToken cancellationToken)
+            bool force, System.Threading.CancellationToken cancellationToken, string expectedRemote = null)
         {
             if (!Dispatcher.UIThread.CheckAccess())
-                return await Dispatcher.UIThread.InvokeAsync(() => AskConfirmBranchPushAsync(repo, local, remote, destination, force, cancellationToken));
+                return await Dispatcher.UIThread.InvokeAsync(() => AskConfirmBranchPushAsync(repo, local, remote, destination, force, cancellationToken, expectedRemote));
 
             if (cancellationToken.IsCancellationRequested ||
                 Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime { MainWindow: { } owner })
                 return false;
 
             var confirm = new Views.ConfirmBranchPush();
-            confirm.SetData(repo, local, remote, destination, force);
+            confirm.SetData(repo, local, remote, destination, force, expectedRemote);
             var result = confirm.ShowDialog<bool>(owner);
             using var registration = cancellationToken.Register(() => Dispatcher.UIThread.Post(() =>
             {

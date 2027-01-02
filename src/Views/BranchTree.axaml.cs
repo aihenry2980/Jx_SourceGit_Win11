@@ -1282,7 +1282,7 @@ namespace SourceGit.Views
             menu.Items.Add(prune);
             menu.Items.Add(new MenuItem() { Header = "-" });
 
-            if (ViewModels.Preferences.Instance.EnableAutoFetch)
+            if (repo.CanAutoFetch && !repo.EffectiveAutoSyncAll)
             {
                 var toggleAutoFetch = new MenuItem();
                 toggleAutoFetch.Header = App.Text("RemoteCM.EnableAutoFetch");

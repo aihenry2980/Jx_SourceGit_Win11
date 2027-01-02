@@ -201,7 +201,10 @@
             <CheckBox Content="{DynamicResource Text.Configure.Git.EnableRecursiveWhenAutoUpdatingSubmodules}"
                       IsChecked="{Binding EnableRecursiveWhenAutoUpdatingSubmodules, Mode=TwoWay}"/>
 
-            <StackPanel Orientation="Horizontal">
+            <CheckBox Content="{DynamicResource Text.Configure.Git.OverrideAutoFetch}"
+                      IsChecked="{Binding OverrideAutoFetch, Mode=TwoWay}"/>
+
+            <StackPanel Orientation="Horizontal" IsEnabled="{Binding OverrideAutoFetch}">
               <CheckBox
                         Content="{DynamicResource Text.Configure.Git.AutoFetch}"
                         IsChecked="{Binding EnableAutoFetch, Mode=TwoWay}"/>
@@ -223,6 +226,7 @@
 
             <CheckBox Margin="28,0,0,0"
                       Content="Sync all automatically"
+                      IsEnabled="{Binding OverrideAutoFetch}"
                       IsChecked="{Binding EnableAutoSyncAll, Mode=TwoWay}"/>
 
             <CheckBox Margin="28,0,0,0"

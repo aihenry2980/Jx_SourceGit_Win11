@@ -40,12 +40,12 @@ namespace SourceGit.Commands
             return rs;
         }
 
-        public async Task<Dictionary<string, string>> ReadAllAsync()
+        public async Task<Dictionary<string, string>> ReadAllAsync(StringComparer comparer = null)
         {
             Args = "config -l";
 
             var output = await ReadToEndAsync().ConfigureAwait(false);
-            var rs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var rs = new Dictionary<string, string>(comparer ?? StringComparer.OrdinalIgnoreCase);
             if (output.IsSuccess)
             {
                 var lines = output.StdOut.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);

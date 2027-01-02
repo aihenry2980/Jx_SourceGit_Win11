@@ -309,47 +309,20 @@ namespace SourceGit.ViewModels
                 return false;
             }
 
-            if (!source.IsUpstreamGone && !string.IsNullOrWhiteSpace(source.Upstream))
-            {
-                var resolvedRemoteBranch = repo.Branches.Find(x =>
-                    !x.IsLocal &&
-                    string.Equals(x.FullName, source.Upstream, StringComparison.Ordinal));
-                if (resolvedRemoteBranch != null)
-                {
-                    var resolvedRemote = repo.Remotes.Find(x =>
-                        string.Equals(x.Name, resolvedRemoteBranch.Remote, StringComparison.Ordinal));
-                    if (resolvedRemote != null)
-                    {
-                        remote = resolvedRemote;
-                        remoteBranch = resolvedRemoteBranch;
-                        return true;
-                    }
-                }
-            }
-
-            if (!string.IsNullOrWhiteSpace(repo.Settings?.DefaultRemote))
-            {
-                remote = repo.Remotes.Find(x =>
-                    string.Equals(x.Name, repo.Settings.DefaultRemote, StringComparison.Ordinal));
-            }
-
-            if (remote == null && repo.Remotes.Count == 1)
-                remote = repo.Remotes[0];
-            if (remote == null)
+            var target = Models.BranchPushTarget.Resolve(repo.BranchPushConfig, repo.Remotes, source.Name,
+                source.IsUpstreamGone ? null : source.Upstream, repo.Settings?.DefaultRemote);
+            if (target == null)
                 return false;
 
-            var remoteName = remote.Name;
-            remoteBranch = repo.Branches.Find(x =>
-                !x.IsLocal &&
-                string.Equals(x.Remote, remoteName, StringComparison.Ordinal) &&
-                string.Equals(x.Name, source.Name, StringComparison.Ordinal));
-            remoteBranch ??= new Models.Branch
-            {
-                Name = source.Name,
-                FullName = $"refs/remotes/{remoteName}/{source.Name}",
-                Remote = remoteName,
-            };
-            setUpstream = !string.Equals(source.Upstream, remoteBranch.FullName, StringComparison.Ordinal);
+            remote = target.Remote;
+            remoteBranch = repo.Branches.Find(x => !x.IsLocal && x.Remote == target.Remote.Name && x.Name == target.Branch)
+                ?? new Models.Branch
+                {
+                    Name = target.Branch,
+                    FullName = $"refs/remotes/{remote.Name}/{target.Branch}",
+                    Remote = remote.Name,
+                };
+            setUpstream = target.SetTracking;
             return true;
         }
 

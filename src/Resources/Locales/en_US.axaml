@@ -285,6 +285,7 @@
   <x:String x:Key="Text.Configure.Git.AskBeforeAutoUpdatingSubmodules" xml:space="preserve">Ask before auto-updating submodules</x:String>
   <x:String x:Key="Text.Configure.Git.AutoFetch" xml:space="preserve">Fetch remotes automatically</x:String>
   <x:String x:Key="Text.Configure.Git.AutoFetchIntervalSuffix" xml:space="preserve">Minute(s)</x:String>
+  <x:String x:Key="Text.Configure.Git.OverrideAutoFetch" xml:space="preserve">Override global auto-fetch settings for this repository</x:String>
   <x:String x:Key="Text.Configure.Git.ConventionalTypesOverride" xml:space="preserve">Conventional Commit Types</x:String>
   <x:String x:Key="Text.Configure.Git.DefaultRemote" xml:space="preserve">Default Remote</x:String>
   <x:String x:Key="Text.Configure.Git.EnableRecursiveWhenAutoUpdatingSubmodules" xml:space="preserve">Enable `--recursive` when auto-updating submodules</x:String>
@@ -822,6 +823,8 @@
   <x:String x:Key="Text.Push.BranchMismatch.Description" xml:space="preserve">This push will update a remote branch with a DIFFERENT name. Verify the destination before continuing.</x:String>
   <x:String x:Key="Text.Push.BranchMismatch.Confirm" xml:space="preserve">Confirm push to this branch</x:String>
   <x:String x:Key="Text.Push.BranchMismatch.Repository" xml:space="preserve">Repository:</x:String>
+  <x:String x:Key="Text.Push.RemoteMismatch.Title" xml:space="preserve">PUSH REMOTE DOES NOT MATCH</x:String>
+  <x:String x:Key="Text.Push.RemoteMismatch.Description" xml:space="preserve">Configured remote: {0}. This push will update {1}/{2}. Verify the destination before continuing.</x:String>
   <x:String x:Key="Text.Push.CheckSubmodules" xml:space="preserve">Make sure submodules have been pushed</x:String>
   <x:String x:Key="Text.Push.Force" xml:space="preserve">Force push</x:String>
   <x:String x:Key="Text.Push.Local" xml:space="preserve">Local Branch:</x:String>

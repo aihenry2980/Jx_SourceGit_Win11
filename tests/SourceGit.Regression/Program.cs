@@ -63,6 +63,14 @@ internal static partial class Program
         Application.Current.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
         CommitGraph.SetDefaultPens();
 
+        if (args is ["--upstream-settings"])
+        {
+            TestUpstreamSettings();
+            TestPushConfirmation();
+            Console.WriteLine($"PASS: {_checks} upstream settings checks.");
+            return;
+        }
+
         if (args is ["--ref-refresh"])
         {
             TestRefRefresh();
@@ -398,6 +406,7 @@ internal static partial class Program
         TestBranchVisibility();
         TestTrackingPairZoom();
         TestCommitMenuChips();
+        TestUpstreamSettings();
         TestPushConfirmation();
         TestCompactSubmodules();
         TestSubmodulePresentation();
@@ -928,6 +937,10 @@ internal static partial class Program
             new(path, source, "origin", destination, false, false, track, force, false);
         Check(!Wait(Push("main", "release").ExecAsync()), "Mismatched push without a confirmation window fails closed");
         Check(Git(remotePath, "rev-parse", "refs/heads/release") == oldHead, "Unconfirmed push does not change the remote");
+        Git(path, "config", "branch.main.pushRemote", "fork");
+        Check(!Wait(Push("main", "main").RunAsync()), "Same-name push to a different remote requires confirmation");
+        Check(Git(remotePath, "branch", "--list", "main").Length == 0, "Unconfirmed same-name push does not create a remote branch");
+        Git(path, "config", "--unset", "branch.main.pushRemote");
         Check(Wait(Push("main", "refs/heads/main").RunAsync()), "Same branch with canonical remote ref pushes without a warning");
         Check(Git(remotePath, "rev-parse", "refs/heads/main") == newHead, "Same-name push updates the correct branch");
         Git(path, "tag", "main");
@@ -945,8 +958,18 @@ internal static partial class Program
         owner.Show();
         try
         {
-            var push = Task.Run(() => Push("main", "release", track: true).RunAsync());
+            Git(path, "config", "branch.main.pushRemote", "fork");
+            var push = Task.Run(() => Push("main", "main").RunAsync());
             var dialog = WaitForPushDialog(owner, push);
+            var description = dialog.FindControl<TextBlock>("WarningDescription").Text;
+            Check(description.Contains("fork") && description.Contains("origin/main"),
+                "Same-name warning identifies the configured remote and actual target");
+            dialog.Close();
+            Check(!Wait(push), "Closing the remote mismatch warning cancels push");
+            Git(path, "config", "--unset", "branch.main.pushRemote");
+
+            push = Task.Run(() => Push("main", "release", track: true).RunAsync());
+            dialog = WaitForPushDialog(owner, push);
             Check(dialog.FindControl<SelectableTextBlock>("LocalBranch").Text == "main" &&
                 dialog.FindControl<SelectableTextBlock>("RemoteBranch").Text == "release", "Warning displays the exact source and destination branches");
             Check(dialog.FindControl<Button>("BtnCancel").IsDefault && dialog.FindControl<Button>("BtnCancel").IsCancel,

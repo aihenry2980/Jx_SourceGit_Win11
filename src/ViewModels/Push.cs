@@ -207,62 +207,15 @@ namespace SourceGit.ViewModels
             if (_selectedLocalBranch == null)
                 return;
 
-            // Turn on `Set as tracking branch` if the selected local branch has no upstream.
-            // But don't change the visibility of the CheckBox, because it may be hidden by `PostSelectedRemoteChanged`.
-            Tracking = string.IsNullOrEmpty(_selectedLocalBranch.Upstream);
-
-            var remotes = new List<Models.Remote>();
-            remotes.AddRange(_repo.Remotes);
-
-            // Respect the `branch.<name>.pushRemote` settings.
-            _preferredPushRemote = new Commands.Config(_repo.FullPath).Get($"branch.\"{_selectedLocalBranch.Name}\".pushRemote");
-            if (!string.IsNullOrEmpty(_preferredPushRemote))
-            {
-                var remote = remotes.Find(IsPreferredPushRemote);
-                if (remote == null)
-                {
-                    var extra = new Models.Remote() { Name = _preferredPushRemote };
-                    remotes.Add(extra);
-
-                    Remotes = remotes;
-                    ForceUpdateSelectedRemote(extra);
-                }
-                else
-                {
-                    // Force to trigger `PostRemoteChanged` even if the remote is the same as before.
-                    Remotes = remotes;
-                    ForceUpdateSelectedRemote(remote);
-                }
-
-                return;
-            }
-
-            // Update remotes list.
+            var remotes = new List<Models.Remote>(_repo.Remotes);
+            _target = Models.BranchPushTarget.Resolve(new Commands.Config(_repo.FullPath).ReadAll(), remotes,
+                _selectedLocalBranch.Name, _selectedLocalBranch.IsUpstreamGone ? null : _selectedLocalBranch.Upstream,
+                _repo.Settings.DefaultRemote, interactive: true);
+            Tracking = _target?.SetTracking == true;
+            if (_target != null && !remotes.Contains(_target.Remote))
+                remotes.Add(_target.Remote);
             Remotes = remotes;
-
-            // Try to select remote by upstream branch.
-            var upstream = _selectedLocalBranch.Upstream;
-            if (!string.IsNullOrEmpty(upstream) && !_selectedLocalBranch.IsUpstreamGone)
-            {
-                foreach (var branch in _repo.Branches)
-                {
-                    if (!branch.IsLocal && upstream.Equals(branch.FullName, StringComparison.Ordinal))
-                    {
-                        ForceUpdateSelectedRemote(Remotes.Find(x => x.Name == branch.Remote));
-                        return;
-                    }
-                }
-            }
-
-            // Fallback to select the first remote.
-            if (Remotes.Count > 0)
-            {
-                Models.Remote fallback = null;
-                if (!string.IsNullOrEmpty(_repo.Settings.DefaultRemote))
-                    fallback = Remotes.Find(x => x.Name.Equals(_repo.Settings.DefaultRemote, StringComparison.Ordinal));
-
-                ForceUpdateSelectedRemote(fallback ?? Remotes[0]);
-            }
+            ForceUpdateSelectedRemote(_target?.Remote);
         }
 
         private void ForceUpdateSelectedRemote(Models.Remote remote)
@@ -286,30 +239,18 @@ namespace SourceGit.ViewModels
                     branches.Add(branch);
             }
 
-            // Check `branch.<name>.merge` configuration if selected remote comes from an extra `branch.<name>.pushRemote`
-            if (!string.IsNullOrEmpty(_preferredPushRemote) && IsPreferredPushRemote(_selectedRemote))
+            if (_target?.Remote == _selectedRemote)
             {
-                var mergeTarget = new Commands.Config(_repo.FullPath).Get($"branch.\"{_selectedLocalBranch.Name}\".merge");
-                if (!string.IsNullOrEmpty(mergeTarget))
+                var target = branches.Find(x => x.Name == _target.Branch);
+                if (target == null)
                 {
-                    var cleanName = mergeTarget.StartsWith("refs/heads/", StringComparison.Ordinal) ? mergeTarget.Substring(11) : mergeTarget;
-                    var target = branches.Find(x => x.Name.Equals(cleanName, StringComparison.Ordinal));
-                    if (target == null)
-                    {
-                        target = new Models.Branch()
-                        {
-                            Name = cleanName,
-                            Remote = _selectedRemote.Name,
-                            Head = "---", // Not used by `git push` command but used by Views
-                        };
-
-                        branches.Add(target);
-                    }
-
-                    RemoteBranches = branches;
-                    SelectedRemoteBranch = target;
-                    return;
+                    target = new Models.Branch { Name = _target.Branch, Remote = _selectedRemote.Name };
+                    branches.Add(target);
                 }
+
+                RemoteBranches = branches;
+                SelectedRemoteBranch = target;
+                return;
             }
 
             // If selected local branch has upstream. Try to find it in current remote branches.
@@ -348,17 +289,11 @@ namespace SourceGit.ViewModels
             SelectedRemoteBranch = fake;
         }
 
-        private bool IsPreferredPushRemote(Models.Remote remote)
-        {
-            return remote.Name.Equals(_preferredPushRemote, StringComparison.Ordinal) ||
-                remote.URL.Equals(_preferredPushRemote, StringComparison.Ordinal);
-        }
-
         private readonly Repository _repo = null;
         private List<Models.Remote> _remotes = null;
         private Models.Branch _selectedLocalBranch = null;
         private Models.Remote _selectedRemote = null;
-        private string _preferredPushRemote = null;
+        private Models.BranchPushTarget _target;
         private List<Models.Branch> _remoteBranches = [];
         private Models.Branch _selectedRemoteBranch = null;
         private bool _isSetTrackOptionVisible = false;
